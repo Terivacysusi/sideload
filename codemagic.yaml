@@ -1,0 +1,40 @@
+workflows:
+  widgettest-ios:
+    name: Build WidgetTest IPA
+    max_build_duration: 30
+    instance_type: mac_mini_m2
+
+    environment:
+      xcode: latest
+
+    scripts:
+      - name: Install XcodeGen
+        script: |
+          brew install xcodegen
+
+      - name: Generate Xcode project
+        script: |
+          xcodegen generate
+
+      - name: Build unsigned iOS app
+        script: |
+          xcodebuild \
+            -project WidgetTest.xcodeproj \
+            -scheme WidgetTest \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Package IPA
+        script: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/WidgetTest.app Payload/
+          test -d Payload/WidgetTest.app/PlugIns/WidgetTestExtension.appex
+          zip -qry WidgetTest.ipa Payload
+
+    artifacts:
+      - WidgetTest.ipa
