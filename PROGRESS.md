@@ -1,5 +1,7 @@
 # Device validation log
 
+Build 2 device report — Habit V2 visible, Widget only, Complete and Undo working. After completing again and restarting the phone the widget still displayed a one-day streak. The one-day streak also survived removal and re-addition. Applying a photo showed it only in the app. App and widget histories diverged. The earlier app result was App only. The widget is using private storage. Inspect the re-signed entitlements before attributing the cause to a specific signing step. Build 3 reports group overlap and keychain candidates without displaying identifiers. No automatic migration between stores.
+
 Baseline f9ddd61 compiled and installed per the tester. Static widget visible. V2 build 1 compiled and installed. The app reported App only and the original counter worked. Four gallery pages remained after reboot with no visible Habit V2. Build 2 reuses the counter slot. Check for the build 2 label on both surfaces even if the gallery title remains cached.
 
 1. In Actions check the history step, Xcode output and embedded extension separately. A waiting runner has no compiler result.

@@ -18,7 +18,12 @@ struct Store {
 
     init() {
         let files = FileManager.default
-        if let container = files.containerURL(forSecurityApplicationGroupIdentifier: Self.group) {
+        let renamed = Signing.common.filter { $0 != Self.group && $0.hasPrefix("group.") }
+        var location = files.containerURL(forSecurityApplicationGroupIdentifier: Self.group)
+        if location == nil, renamed.count == 1, let id = renamed.first {
+            location = files.containerURL(forSecurityApplicationGroupIdentifier: id)
+        }
+        if let container = location {
             root = container
             scope = "Group"
         } else {

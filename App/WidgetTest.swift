@@ -20,8 +20,9 @@ struct Trial: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Build 2 - Storage") {
+                Section("Build 3 - Storage") {
                     Text(store.scope).bold()
+                    Text(Signing.summary).font(.footnote).textSelection(.enabled)
                     Text(store.scope == "Group" ? "Compare last writer and revision on both screens." :
                          "App Group unavailable. The widget has separate data and cannot see this photo.")
                     if let issue { Text(issue).foregroundStyle(.red) }

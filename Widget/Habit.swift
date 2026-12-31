@@ -61,7 +61,7 @@ struct HabitWidget: Widget {
                     let day = History.key(entry.date)
                     let done = r.history.days.contains(day)
                     VStack(spacing: 5) {
-                        Text("Habit V2 - build 2").font(.headline)
+                        Text("Habit V2 - build 3").font(.headline)
                         Text("\(r.history.streak(entry.date)) day streak")
                             .contentTransition(.numericText())
                         Button(intent: SetHabit(done: !done, day: day)) {
@@ -88,7 +88,7 @@ struct HabitWidget: Widget {
                 }
             }
         }
-        .configurationDisplayName("Habit V2 - build 2")
+        .configurationDisplayName("Habit V2 - build 3")
         .description("Compare the storage label and revision with the app.")
         .supportedFamilies([.systemSmall, .systemMedium])
         .contentMarginsDisabled()
