@@ -1,3 +1,7 @@
+## Dayframe build 14
+
+Build 13 passed run 17 including Journal history edits and photo checks. The reference widget renders matched build 12. In the compact simulator, the floating button covered the fifth check-in. Build 14 places it beside the layout and menu controls in the header. The actual Home Screen appearance still needs confirmation.
+
 ## Dayframe build 13
 
 The phone showed a recognizable grayscale photo and monochrome icons after build 12. This is consistent with Home Screen styling. Keep the foreground photo in full color and let iOS remove the fallback background. Compare standard Dark and Tinted on a signed phone. Verify the original app preview, check-ins, and photo retention. The simulator cannot reproduce the final Home Screen compositor.

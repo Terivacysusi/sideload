@@ -57,12 +57,11 @@ struct HabitsPage: View {
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
-            .padding(.bottom, 104)
+            .padding(.bottom, 28)
             .frame(maxWidth: 720)
             .frame(maxWidth: .infinity)
         }
         .background(Color.dayBackground.ignoresSafeArea())
-        .overlay(alignment: .bottomTrailing) { addButton }
         .toolbar(.hidden, for: .navigationBar)
         .refreshable { model.refresh() }
         .sheet(item: $editing) { HabitEditor(habit: $0) }
@@ -72,7 +71,7 @@ struct HabitsPage: View {
     }
 
     private var topLine: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 2) {
             Menu {
                 Button { filter = nil } label: {
                     Label("All Habits", systemImage: filter == nil ? "checkmark" : "tray.full")
@@ -95,7 +94,7 @@ struct HabitsPage: View {
             Spacer(minLength: 0)
             Button { withAnimation(animation) { weekly.toggle() } } label: {
                 Image(systemName: weekly ? "list.bullet" : "calendar.day.timeline.left")
-                    .frame(width: 36, height: 44)
+                    .frame(width: 44, height: 44)
             }
             .accessibilityLabel(weekly ? "Show day" : "Show week")
             Menu {
@@ -108,9 +107,10 @@ struct HabitsPage: View {
                 Button("Manage habits", systemImage: "slider.horizontal.3") { managing = true }
                 Button("Choose date", systemImage: "calendar") { calendarOpen = true }
             } label: {
-                Image(systemName: "ellipsis.circle").frame(width: 36, height: 44)
+                Image(systemName: "ellipsis.circle").frame(width: 44, height: 44)
             }
             .accessibilityLabel("Journal options")
+            addButton
         }
         .font(.title3.weight(.medium))
         .buttonStyle(.plain)
@@ -273,13 +273,14 @@ struct HabitsPage: View {
             new.period = filter
             editing = new
         } label: {
-            Image(systemName: "plus").font(.system(size: 24, weight: .semibold))
-                .foregroundStyle(.white).frame(width: 56, height: 56)
-                .background(Color.dayBlue.gradient, in: Circle())
-                .shadow(color: Color.dayBlue.opacity(0.30), radius: 9, y: 5)
+            Image(systemName: "plus.circle.fill")
+                .font(.system(size: 29, weight: .semibold))
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(.white, Color.dayBlue)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
         .accessibilityLabel("New habit")
-        .padding(.bottom, 20).padding(.trailing, 22)
     }
 
     private var empty: some View {
@@ -363,7 +364,7 @@ private struct JournalDay: View {
                 .frame(width: 34, height: 34)
             }
             .frame(maxWidth: .infinity).contentShape(Rectangle())
-            .opacity(future ? 0.36 : 1)
+            .opacity(future ? 0.78 : 1)
         }
         .disabled(future).buttonStyle(.plain)
         .accessibilityLabel(Text(day.formatted(date: .complete, time: .omitted)))
