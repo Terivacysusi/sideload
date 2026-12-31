@@ -1,0 +1,1 @@
+Preserve iOS 17, target IDs, extension embedding, unsigned packaging, Intel runner and extension check. Keep credentials, profiles, signed builds and private photos out of Git. Batch changes. Separate queue, build, simulator and device outcomes. Require device evidence per PROGRESS.md before adopting the shared store.

@@ -63,5 +63,5 @@ struct CounterTest: Widget {
     }
 }
 @main struct TestBundle: WidgetBundle {
-    var body: some Widget { StaticTest(); CounterTest() }
+    var body: some Widget { StaticTest(); CounterTest(); HabitWidget() }
 }

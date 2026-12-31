@@ -10,7 +10,7 @@ targets:
   WidgetTest:
     type: application
     platform: iOS
-    sources: [App]
+    sources: [App, Shared]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.widgettest.demo
@@ -22,7 +22,7 @@ targets:
   WidgetTestExtension:
     type: app-extension
     platform: iOS
-    sources: [Widget]
+    sources: [Widget, Shared]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.widgettest.demo.widget

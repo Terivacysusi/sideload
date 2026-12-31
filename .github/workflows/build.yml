@@ -8,6 +8,10 @@ jobs:
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
+      - name: Check calendar history
+        run: |
+          swiftc Shared/History.swift Tests/main.swift -o "$RUNNER_TEMP/history"
+          "$RUNNER_TEMP/history"
       - name: Generate Xcode project
         run: |
           brew install xcodegen
@@ -25,3 +29,16 @@ jobs:
         with:
           name: WidgetTest-IPA
           path: WidgetTest.ipa
+      - name: Prepare separate App Group probe for re-signing
+        run: |
+          app=Payload/WidgetTest.app
+          for bundle in "$app/PlugIns/WidgetTestExtension.appex" "$app"; do
+            codesign --force --sign - --timestamp=none --entitlements Group.entitlements "$bundle"
+            codesign -d --entitlements - "$bundle" | grep -q group.com.widgettest.demo
+          done
+          zip -qry GroupProbe.ipa Payload
+          python3 Tools/check_groups.py GroupProbe.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GroupProbe-IPA
+          path: GroupProbe.ipa

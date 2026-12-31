@@ -1,2 +1,5 @@
-# WidgetTest
-Requires iOS 17 or later. Upload the contents of this folder (including the hidden .github folder) to a GitHub repository. In Actions, select Build WidgetTest IPA and Run workflow. Download the WidgetTest-IPA artifact and extract the IPA. In Sideloadly, keep app extensions enabled (do not select Remove app extensions), sign and install the IPA. Enable Developer Mode and trust the developer if prompted. Open the app once, then add Static test and Interactive test widgets to the Home Screen; try Static test on the Lock Screen. Tap Add 1 and check whether the number changes. After an automatic refresh, check again. This project deliberately avoids App Groups; it does not test app-to-widget shared data. The project has not been compiled or device-tested by its author.
+# WidgetTest V2
+
+Native iOS 17+ technical validation. Push main or run Build WidgetTest IPA manually. GitHub Actions uses XcodeGen and an unsigned Release build, checks the embedded extension and uploads WidgetTest-IPA. GroupProbe-IPA is a separate ad hoc test input for Sideloadly. Neither artifact is provisioned for direct installation. Codemagic remains an unsigned fallback.
+
+Follow [device checks](PROGRESS.md) and review [storage assumptions](ARCHITECTURE.md). Keep both original widgets for comparison. Habit V2 is the new test. The final Classic and Quad designs await device validation and reference recovery.

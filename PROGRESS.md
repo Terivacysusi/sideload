@@ -1,0 +1,12 @@
+# Device validation log
+
+Baseline f9ddd61 compiled and installed per the tester. Static widget visible. V2 results pending.
+
+1. In Actions check the history step, Xcode output and embedded extension separately. A waiting runner has no compiler result.
+2. Extract GroupProbe-IPA and re-sign GroupProbe.ipa with Sideloadly, retaining app extensions. Use the existing account and identifiers. If signing or installation fails, record the exact error and use WidgetTest-IPA as the unsigned control. Avoid deleting the existing app.
+3. Open WidgetTest V2. Add Habit V2 twice (small and medium). Record scope labels. Choose a local photo, apply, change text color. Both widgets must show the photo and matching App revision.
+4. Close the app, tap Complete. Check both widgets, reopen the app and compare Widget revision, completion and streak. Undo in the app and repeat in reverse. Check that taps leave the Home Screen visible.
+5. Replace the photo, enable airplane mode, terminate and relaunch, reboot and unlock, remove and re-add the widget, then re-sign in place. Record any lost data after each step. Observe a local midnight and next-day undo.
+6. Record iOS version, artifact, signing outcome, scopes, revisions and observed delays privately. App only or Widget only fails sharing even if local persistence works. Matching Group labels alone are insufficient.
+
+If a re-signed IPA is available, run python Tools/check_groups.py path-to-file.ipa locally. Compare both XML group lists with the requested group. This reads thin 64-bit binaries and does not verify signatures or provisioning. Never upload signed IPAs or profiles.
