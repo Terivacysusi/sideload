@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 
 var calendar = Calendar(identifier: .gregorian)
 calendar.timeZone = TimeZone(identifier: "America/New_York")!

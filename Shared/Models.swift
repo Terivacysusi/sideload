@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 
 struct Habit: Codable, Identifiable, Equatable {
     var id = UUID()
