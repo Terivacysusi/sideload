@@ -1,6 +1,10 @@
 import Foundation
 import CoreGraphics
 
+enum DayPart: String, Codable, CaseIterable {
+    case anytime = "Anytime", morning = "Morning", afternoon = "Afternoon", evening = "Evening"
+}
+
 struct Habit: Codable, Identifiable, Equatable {
     static let starterID = UUID(uuidString: "85D742BA-2E1D-47B9-BB95-5573E42488B5")!
     var id = UUID()
@@ -8,6 +12,25 @@ struct Habit: Codable, Identifiable, Equatable {
     var createdAt = Date()
     var archived = false
     var history = History()
+    var symbol: String?
+    var colorIndex: Int?
+    var period: DayPart?
+
+    var startDay: Date {
+        let calendar = History.calendar
+        let created = calendar.startOfDay(for: createdAt)
+        guard let first = history.days.min(),
+              let earlier = calendar.date(from: DateComponents(year: first / 10000, month: first / 100 % 100,
+                                                               day: first % 100)) else { return created }
+        return min(earlier, created)
+    }
+}
+
+extension Calendar {
+    func monday(of date: Date) -> Date {
+        let day = startOfDay(for: date)
+        return self.date(byAdding: .day, value: -((component(.weekday, from: day) + 5) % 7), to: day) ?? day
+    }
 }
 
 enum Layout: String, Codable, CaseIterable {
@@ -205,6 +228,24 @@ extension Library {
             preset.useDesign(design)
             presets.append(preset)
         }
+    }
+
+    // An explicit calendar edit in the app can correct past days. Widget intents
+    // must still go through mark() and reject stale snapshots after midnight.
+    mutating func log(id: UUID, done: Bool, on date: Date, now: Date) throws {
+        let calendar = History.calendar
+        guard let i = habits.firstIndex(where: { $0.id == id && !$0.archived }) else {
+            throw StorageError("This habit is no longer active.")
+        }
+        let selected = calendar.startOfDay(for: date)
+        guard selected <= calendar.startOfDay(for: now), selected >= habits[i].startDay else {
+            throw StorageError("Choose a day between the start of this habit and today.")
+        }
+        let start = habits[i].startDay
+        if start < calendar.startOfDay(for: habits[i].createdAt) { habits[i].createdAt = start }
+        let key = History.key(selected, calendar)
+        if done { habits[i].history.days.insert(key) }
+        else { habits[i].history.days.remove(key) }
     }
 
     mutating func mark(id: UUID, done: Bool, day: Int, today: Int) throws {

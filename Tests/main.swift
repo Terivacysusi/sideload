@@ -330,3 +330,40 @@ func checkPhotoReplacement() throws {
     print("Photo replacement, deleted pin and accessory isolation checks passed")
 }
 try checkPhotoReplacement()
+
+func checkJournal() throws {
+    let c = History.calendar
+    func day(_ y: Int, _ m: Int, _ d: Int) -> Date {
+        c.date(from: DateComponents(year: y, month: m, day: d, hour: 12))!
+    }
+    let today = day(2027, 1, 3)
+    let start = day(2026, 12, 29)
+    let monday = c.monday(of: today)
+    precondition(History.key(monday, c) == 20261228 && c.monday(of: monday) == monday)
+    let old = Habit(name: "Walk", createdAt: start)
+    let decoded = try PropertyListDecoder().decode(Habit.self, from: PropertyListEncoder().encode(old))
+    precondition(decoded.symbol == nil && decoded.colorIndex == nil && decoded.period == nil)
+    var lib = Library(habits: [decoded])
+    let previous = day(2027, 1, 2)
+    try lib.log(id: old.id, done: true, on: previous, now: today)
+    try lib.log(id: old.id, done: true, on: previous, now: today)
+    try lib.log(id: old.id, done: true, on: today, now: today)
+    precondition(lib.habits[0].history.streak(today, c) == 2)
+    try lib.log(id: old.id, done: false, on: previous, now: today)
+    precondition(lib.habits[0].history.days == [20270103])
+    expectFailure { try lib.log(id: old.id, done: true, on: day(2027, 1, 4), now: today) }
+    expectFailure { try lib.log(id: old.id, done: true, on: monday, now: today) }
+    expectFailure { try lib.mark(id: old.id, done: true, day: 20270102, today: 20270103) }
+    lib.habits[0].history.days.insert(20261228)
+    try lib.log(id: old.id, done: false, on: monday, now: today)
+    try lib.log(id: old.id, done: true, on: monday, now: today)
+    lib.habits[0].period = .morning
+    lib.habits[0].symbol = "figure.walk"
+    lib.habits[0].colorIndex = 4
+    let copied = try JSONDecoder().decode(Library.self, from: JSONEncoder().encode(lib))
+    precondition(copied == lib)
+    lib.habits[0].archived = true
+    expectFailure { try lib.log(id: old.id, done: false, on: today, now: today) }
+    print("Journal date boundaries, stale widget rejection, corrections and customization checks passed")
+}
+try checkJournal()

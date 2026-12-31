@@ -1,3 +1,9 @@
+## Dayframe build 13
+
+The phone showed a recognizable grayscale photo and monochrome icons after build 12. This is consistent with Home Screen styling. Keep the foreground photo in full color and let iOS remove the fallback background. Compare standard Dark and Tinted on a signed phone. Verify the original app preview, check-ins, and photo retention. The simulator cannot reproduce the final Home Screen compositor.
+
+Use Journal to switch between Day and Week. Check previous days, time filters, archived habits and the Progress tab. App calendar corrections apply to valid dates only. Widget actions remain restricted to the current day. The simulator uses synthetic habits to capture the interface.
+
 ## Dayframe build 12
 
 Build 11 passed run 15. The 28-day medium Quad had matching gaps to within a pixel and completion lit its first square. Calendar, list and Quad simulator renders returned to their original pixels after undo.

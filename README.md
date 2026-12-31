@@ -4,7 +4,7 @@ Native iOS 17+ image-first habit tracker, built from the WidgetTest targets. Kee
 
 ## Use
 
-1. Open Dayframe. Rename Daily habit or add habits in Habits. The first launch preserves any readable Build 4 Keychain history. Earlier private files stay untouched.
+1. Open Journal. Use + to add a habit or tap a habit to see its calendar and edit it. Choose an icon, color and time of day. Tap the title to filter and use the calendar icon to switch between daily and weekly check-ins. Progress summarizes active habits by week or month.
 2. Open Widgets and tap the sliders. Choose Classic or Quad Heatmap for up to four habits, Siste 4 måneder for one, or Alle vaner for up to three. Use Photo to choose, pinch, pan, adjust, replace or remove. Use Style for colors, text, dividers, buttons and streaks. Tap Save.
 3. Add Habit photo. Touch and hold each installed widget and choose Edit Widget → Preset. Automatic follows the first preset in Widgets. A named preset stays pinned. To keep separate backgrounds, duplicate a preset, name it and replace the photo.
 4. Tap the circle, plus or calendar header icon to complete. Tap again to undo. All presets referencing that habit share its history. WidgetKit controls timing. Settings offers Refresh all widgets, Check and repair photos and JSON backup.

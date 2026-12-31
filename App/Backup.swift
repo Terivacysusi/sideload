@@ -54,6 +54,7 @@ private struct LibraryArchive: Codable {
         for habit in library.habits {
             total += habit.history.days.count
             guard total <= 250_000, validName(habit.name),
+                  (habit.symbol?.utf8.count ?? 0) <= 128,
                   (-62_135_596_800...253_402_300_799).contains(habit.createdAt.timeIntervalSince1970) else { throw invalid }
             for day in habit.history.days {
                 guard (10_101...99_991_231).contains(day),

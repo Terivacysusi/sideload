@@ -4,6 +4,7 @@ import UIKit
 
 @main
 struct DayframeApp: App {
+    @AppStorage("appearance") private var appearance = "System"
     @StateObject private var model = DayframeModel()
     @Environment(\.scenePhase) private var phase
 
@@ -11,7 +12,8 @@ struct DayframeApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(model)
-                .tint(.teal)
+                .tint(.dayBlue)
+                .preferredColorScheme(appearance == "System" ? nil : appearance == "Dark" ? .dark : .light)
                 .onAppear { model.refresh(reload: true) }
                 #if targetEnvironment(simulator) && DEBUG
                 .task {
@@ -107,6 +109,10 @@ final class DayframeModel: ObservableObject {
         change { try $0.mark(id: habit.id, done: !done, day: day, today: History.key(.now)) }
     }
 
+    func setCompletion(_ habit: Habit, on day: Date, done: Bool) {
+        change { try $0.log(id: habit.id, done: done, on: day, now: .now) }
+    }
+
     func save(_ preset: Preset, jpeg: Data?, original: Data?) async throws {
         let prior = library.presets.first { $0.id == preset.id }?.photoID
         try await Task.detached(priority: .userInitiated) {
@@ -146,18 +152,24 @@ final class DayframeModel: ObservableObject {
     }
 }
 
-private struct RootView: View {
+struct RootView: View {
     @EnvironmentObject private var model: DayframeModel
-    @State private var tab = 0
+    @State private var tab = 1
+
+    init(initialTab: Int = 1) {
+        _tab = State(initialValue: initialTab)
+    }
 
     var body: some View {
         Group {
             if model.ready {
                 TabView(selection: $tab) {
-                    NavigationStack { PresetsPage(tab: $tab) }
-                        .tabItem { Label("Widgets", systemImage: "rectangle.stack") }.tag(0)
                     NavigationStack { HabitsPage() }
-                        .tabItem { Label("Habits", systemImage: "checkmark.circle") }.tag(1)
+                        .tabItem { Label("Journal", systemImage: "checklist") }.tag(1)
+                    NavigationStack { ProgressPage() }
+                        .tabItem { Label("Progress", systemImage: "chart.bar.fill") }.tag(3)
+                    NavigationStack { PresetsPage(tab: $tab) }
+                        .tabItem { Label("Widgets", systemImage: "square.grid.2x2.fill") }.tag(0)
                     NavigationStack { SettingsPage() }
                         .tabItem { Label("Settings", systemImage: "gearshape") }.tag(2)
                 }
@@ -181,7 +193,7 @@ struct SetupGuide: View {
     var body: some View {
         List {
             Section("On the Home Screen") {
-                Label("Create daily habits in Habits.", systemImage: "1.circle")
+                Label("Tap + in Journal to add a habit.", systemImage: "1.circle")
                 Label("Edit a preset in Widgets. Choose the habits, a photo and the layout, then save.", systemImage: "2.circle")
                 Label("Touch and hold the Home Screen, choose Edit, then Add Widget. Search for Dayframe and add Habit photo.", systemImage: "3.circle")
                 Label("Touch and hold the widget, choose Edit Widget, then pick a preset. Automatic follows your first preset.", systemImage: "4.circle")
@@ -201,21 +213,34 @@ struct SetupGuide: View {
 
 private struct SettingsPage: View {
     @EnvironmentObject private var model: DayframeModel
+    @AppStorage("appearance") private var appearance = "System"
+    @State private var managing = false
     @State private var notice: String?
     @State private var checking = false
 
     var body: some View {
         List {
-            Section {
-                NavigationLink { SetupGuide() } label: { Label("Add a widget", systemImage: "rectangle.stack.badge.plus") }
+            Section("Preferences") {
+                Picker(selection: $appearance) {
+                    ForEach(["System", "Light", "Dark"], id: \.self) { Text($0).tag($0) }
+                } label: { setting("Appearance", "circle.lefthalf.filled", .indigo) }
+                Button { managing = true } label: { setting("Manage habits", "checklist", .dayBlue) }
+            }
+            Section("Widgets") {
+                NavigationLink { SetupGuide() } label: { setting("Add a widget", "rectangle.stack.badge.plus", .green) }
                 Button {
                     model.refresh(reload: true)
-                } label: { Label("Refresh all widgets", systemImage: "arrow.clockwise") }
+                    if model.issue == nil { notice = "Refresh requested." }
+                } label: { setting("Refresh all widgets", "arrow.clockwise", .orange) }
                 Button {
                     checkPhotos()
-                } label: { Label(checking ? "Checking photos…" : "Check and repair photos", systemImage: "photo.stack") }
+                } label: { setting(checking ? "Checking photos…" : "Check and repair photos", "photo.stack", .pink) }
                 .disabled(checking)
                 if let notice { Text(notice).font(.footnote).foregroundStyle(.secondary) }
+                DisclosureGroup {
+                    Text("Touch and hold the wallpaper, then choose Edit → Customize. Compare your widget in the standard Dark or Light appearance. Tinted and Clear can change the colors of icons and widgets.")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                } label: { setting("Why is my photo gray?", "circle.grid.2x2.fill", .purple) }
             }
             BackupSection { model.refresh(reload: true) }
             Section("Storage") {
@@ -224,7 +249,22 @@ private struct SettingsPage: View {
                 Text("Export a backup before deleting the app or changing your signing account. Keep the extension enabled when you re-sign.")
                 LabeledContent("Dayframe", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "")
             }.font(.footnote)
-        }.navigationTitle("Settings")
+        }
+        .scrollContentBackground(.hidden)
+        .background(Color.dayBackground)
+        .navigationTitle("Settings")
+        .sheet(isPresented: $managing) { ManageHabits() }
+    }
+
+    private func setting(_ title: String, _ icon: String, _ color: Color) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                .frame(width: 30, height: 30).background(color.gradient, in: RoundedRectangle(cornerRadius: 8))
+                .accessibilityHidden(true)
+            Text(title).foregroundStyle(Color.primary)
+        }
+        .frame(minHeight: 38)
     }
 
     func checkPhotos() {

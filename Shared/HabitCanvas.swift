@@ -13,6 +13,7 @@ extension Color {
 // The app and the widget put different actions around the exact same label.
 struct CheckGlyph: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.widgetRenderingMode) private var renderingMode
     let preset: Preset
     let habit: Habit
     let done: Bool
@@ -23,6 +24,10 @@ struct CheckGlyph: View {
         let animate = preset.animationsOn && !reduced
         ZStack {
             switch preset.style {
+            case .months where done && renderingMode == .accented:
+                Image(systemName: "checkmark.square.fill").font(.system(size: 14, weight: .bold))
+            case .list where done && renderingMode == .accented:
+                Image(systemName: "checkmark.circle.fill").font(.system(size: target * 0.8, weight: .medium))
             case .months:
                 MonthCheckSymbol(done: done, target: target)
                     .foregroundStyle(Color(hex: done ? preset.accent : preset.text))
@@ -53,7 +58,7 @@ private struct PhotoLayer: View {
         let source = Image(uiImage: image.withRenderingMode(.alwaysOriginal)).renderingMode(.original).resizable()
         #if compiler(>=6.0)
         if #available(iOS 18.0, *) {
-            source.widgetAccentedRenderingMode(.fullColor)
+            source.widgetAccentedRenderingMode(.fullColor).widgetAccentable(false)
         } else {
             source
         }
@@ -96,6 +101,7 @@ private struct PhotoLayer: View {
 
 struct HabitCanvas<Control: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.widgetRenderingMode) private var renderingMode
     let preset: Preset
     let habits: [Habit]
     let photo: UIImage?
@@ -112,6 +118,8 @@ struct HabitCanvas<Control: View>: View {
             ZStack {
                 if let photo {
                     PhotoLayer(image: photo, preset: preset, size: size, prepared: photoPrepared)
+                } else if renderingMode == .accented {
+                    Color.clear
                 } else if preset.background == preset.style.background && preset.style.fullWidth {
                     backdrop
                 } else {
@@ -137,7 +145,9 @@ struct HabitCanvas<Control: View>: View {
                 }
                 .frame(width: box.width, height: box.height)
                 .foregroundStyle(Color(hex: preset.text))
-                .shadow(color: preset.shadow ? .black.opacity(0.8) : .clear, radius: 2, y: 1)
+                .shadow(color: preset.shadow ? .black.opacity(0.8) :
+                            (photo != nil && renderingMode == .accented ? .black.opacity(0.65) : .clear),
+                        radius: 2, y: 1)
             }
             .frame(width: size.width, height: size.height)
             .clipped()

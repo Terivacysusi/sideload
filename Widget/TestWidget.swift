@@ -34,7 +34,8 @@ private struct HabitPhotoView: View {
                 .foregroundStyle(.white).padding()
             }
         }
-        // The photo is content, not a removable system background.
+        // In accented appearances iOS may replace this fallback with its material.
+        // Keep the user's photo as a full-color image above that layer.
         .containerBackground(for: .widget) { Color(red: 0.09, green: 0.21, blue: 0.20) }
     }
 }
@@ -49,7 +50,7 @@ struct HabitWidget: Widget {
         .description("Choose Siste 4 måneder, Alle vaner, Classic or Quad Heatmap in Edit Widget → Preset.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
         .contentMarginsDisabled()
-        .containerBackgroundRemovable(false)
+        .containerBackgroundRemovable(true)
     }
 }
 

@@ -7,6 +7,14 @@ struct PresetEditor: View {
         case layout = "Layout"
         case photo = "Photo"
         case style = "Style"
+
+        var icon: String {
+            switch self {
+            case .layout: return "square.grid.2x2"
+            case .photo: return "photo"
+            case .style: return "paintpalette"
+            }
+        }
     }
 
     private enum Size: String, CaseIterable {
@@ -24,6 +32,10 @@ struct PresetEditor: View {
     }
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Namespace private var tabs
+    @State private var overflow: [UUID] = []
     @State private var draft: Preset
     @State private var photo: UIImage?
     @State private var jpeg: Data?
@@ -37,15 +49,17 @@ struct PresetEditor: View {
     @State private var zoomStart: Double?
     @FocusState private var naming: Bool
     private let habits: [Habit]
+    private let creating: Bool
     private let onSave: (Preset, Data?, Data?) async throws -> Void
 
-    init(preset: Preset, habits: [Habit], photo: UIImage?,
+    init(preset: Preset, habits: [Habit], photo: UIImage?, creating: Bool = false,
          onSave: @escaping (Preset, Data?, Data?) async throws -> Void) {
         var value = preset
         value.habitIDs = preset.selected(habits).map(\.id)
         _draft = State(initialValue: value)
         _photo = State(initialValue: photo)
         self.habits = habits
+        self.creating = creating
         self.onSave = onSave
     }
 
@@ -57,19 +71,14 @@ struct PresetEditor: View {
         NavigationStack {
             GeometryReader { geo in
                 VStack(spacing: 0) {
-                    if !naming && geo.size.height >= 310 {
-                        preview(height: min(geo.size.height * 0.4, size.dimensions.height))
-                        sizeOptions
-                    }
-                    Picker("Widget settings", selection: $panel) {
-                        ForEach(Panel.allCases, id: \.self) { choice in
-                            Text(choice.rawValue).tag(choice)
+                    VStack(spacing: 0) {
+                        if !naming && geo.size.height >= 310 {
+                            preview(height: min(geo.size.height * 0.36, size.dimensions.height))
+                            sizeOptions
                         }
+                        panelOptions
                     }
-                    .pickerStyle(.segmented)
-                    .padding(.horizontal, 20)
-                    .padding(.top, 8)
-                    .onChange(of: panel) { _, _ in naming = false }
+                    .background(Color.daySurface)
 
                     Form {
                         switch panel {
@@ -78,13 +87,17 @@ struct PresetEditor: View {
                         case .style: styleOptions
                         }
                     }
+                    .scrollContentBackground(.hidden)
+                    .contentMargins(.top, 12, for: .scrollContent)
                     .scrollDismissesKeyboard(.interactively)
                     .id(panel)
                 }
-                .background(Color(uiColor: .systemGroupedBackground))
+                .background(Color.dayBackground)
             }
-            .navigationTitle("Widget editor")
+            .navigationTitle(creating ? "New widget" : "Edit widget")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Color.daySurface, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
@@ -93,7 +106,7 @@ struct PresetEditor: View {
                     if saving {
                         ProgressView()
                     } else {
-                        Button("Save") { commit() }
+                        Button("Save") { commit() }.fontWeight(.semibold)
                             .disabled(validName.isEmpty || selected.isEmpty || pickerItem != nil)
                     }
                 }
@@ -108,7 +121,7 @@ struct PresetEditor: View {
         }
         .disabled(saving)
         .interactiveDismissDisabled(saving)
-        .tint(.teal)
+        .tint(Color.dayBlue)
         .task(id: pickerItem) {
             guard let item = pickerItem else { return }
             do {
@@ -146,23 +159,70 @@ struct PresetEditor: View {
         }
     }
 
+    private var panelOptions: some View {
+        HStack(spacing: 0) {
+            ForEach(Panel.allCases, id: \.self) { choice in
+                Button {
+                    naming = false
+                    withAnimation(reduceMotion ? nil : .snappy(duration: 0.22)) { panel = choice }
+                } label: {
+                    VStack(spacing: 0) {
+                        HStack(spacing: 6) {
+                            if typeSize <= .large {
+                                Image(systemName: choice.icon).accessibilityHidden(true)
+                            }
+                            Text(choice.rawValue).lineLimit(1).minimumScaleFactor(0.7)
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(choice == panel ? Color.dayBlue : Color.secondary)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        ZStack {
+                            Color.clear.frame(height: 3)
+                            if choice == panel {
+                                Capsule().fill(Color.dayBlue)
+                                    .frame(width: 46, height: 3)
+                                    .matchedGeometryEffect(id: "activePanel", in: tabs)
+                            }
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(panel == choice ? .isSelected : [])
+            }
+        }
+        .padding(.horizontal, 14)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+
     private var sizeOptions: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 0) {
             ForEach(Size.allCases, id: \.self) { choice in
                 Button {
-                    size = choice
+                    withAnimation(reduceMotion ? nil : .snappy(duration: 0.23)) { size = choice }
                 } label: {
-                    Text(choice.rawValue)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(choice == size ? Color.primary : Color.secondary)
-                        .padding(.vertical, 6)
-                        .padding(.horizontal, 12)
-                        .background(choice == size ? Color.teal.opacity(0.16) : .clear, in: Capsule())
+                    HStack(spacing: 5) {
+                        if typeSize <= .large {
+                            RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                                .strokeBorder(lineWidth: 1.5)
+                                .frame(width: choice == .small ? 10 : 16, height: choice == .large ? 15 : 10)
+                                .accessibilityHidden(true)
+                        }
+                        Text(choice.rawValue).lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(choice == size ? Color.dayBlue : Color.secondary)
+                    .padding(.vertical, 7)
+                    .padding(.horizontal, 10)
+                    .background(choice == size ? Color.dayBlue.opacity(0.12) : Color.clear, in: Capsule())
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 .accessibilityLabel("\(choice.rawValue) preview")
                 .accessibilityAddTraits(choice == size ? .isSelected : [])
             }
-        }
+        }.dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     private func preview(height: CGFloat) -> some View {
@@ -171,7 +231,7 @@ struct PresetEditor: View {
             let scale = min(1, geo.size.width / base.width, height / base.height)
             HabitCanvas(preset: draft, habits: habits, photo: photo, date: Date()) { _, _, glyph in glyph }
                 .frame(width: base.width, height: base.height)
-                .clipShape(RoundedRectangle(cornerRadius: 23, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 27, style: .continuous))
                 .shadow(color: .black.opacity(0.10), radius: 6, y: 3)
                 .scaleEffect(scale)
                 .frame(width: base.width * scale, height: base.height * scale)
@@ -182,7 +242,8 @@ struct PresetEditor: View {
         }
         .frame(height: height)
         .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .padding(.top, 12)
+        .padding(.bottom, 4)
     }
 
     private func panGesture(in base: CGSize, scale: CGFloat) -> some Gesture {
@@ -213,24 +274,29 @@ struct PresetEditor: View {
 
     @ViewBuilder private var layoutOptions: some View {
         Section {
-            TextField("Preset name", text: $draft.name)
-                .focused($naming)
-                .submitLabel(.done)
-                .onSubmit { naming = false }
-            Picker("Design", selection: Binding(get: { draft.style }, set: { draft.useDesign($0) })) {
+            LabeledContent("Name") {
+                TextField("Preset name", text: $draft.name)
+                    .focused($naming)
+                    .multilineTextAlignment(.trailing)
+                    .submitLabel(.done)
+                    .onSubmit { naming = false }
+            }
+            Picker("Design", selection: Binding(get: { draft.style }, set: changeDesign)) {
                 ForEach(Layout.allCases, id: \.self) { design in
-                    Text(design.rawValue).tag(design)
+                    Label(design.rawValue, systemImage: design.designIcon).tag(design)
                 }
             }
+            .pickerStyle(.menu)
         } footer: {
             if draft.style == .months {
-                Text("Tap the icon next to the name on the widget to complete or undo today. A dot marks today until you complete it.")
+                Text("Tap the title icon to complete or undo today. A dot marks today until you complete it.")
             } else if draft.style == .list {
-                Text("The count tracks today’s completions for the habits you choose below.")
+                Text("The count includes the habits you select here.")
             } else {
-                Text("Choose this preset in Edit Widget on your Home Screen. Add the size you prefer there.")
+                Text("Find this name under Edit Widget → Preset on your Home Screen.")
             }
         }
+        .listRowBackground(Color.daySurface)
         Section {
             ForEach(selected) { habit in
                 selectedRow(habit)
@@ -239,49 +305,100 @@ struct PresetEditor: View {
                 Text("Choose at least one habit.").foregroundStyle(.secondary)
             }
         } header: {
-            Text("On this widget · \(selected.count) of \(draft.style.limit)")
-        }
-        if !available.isEmpty {
-            Section("More habits") {
-                ForEach(available) { habit in
-                    Button {
-                        if draft.style == .months { draft.habitIDs = [habit.id] }
-                        else if selected.count < draft.style.limit { draft.habitIDs.append(habit.id) }
-                    } label: {
-                        Label(habit.name, systemImage: draft.style == .months ? "arrow.triangle.2.circlepath" : "plus.circle")
-                    }
-                    .disabled(draft.style != .months && selected.count >= draft.style.limit)
-                }
+            HStack {
+                Text("On this widget")
+                Spacer()
+                Text("\(selected.count) / \(draft.style.limit)").monospacedDigit().foregroundStyle(Color.dayBlue)
             }
+            .textCase(nil).font(.subheadline.weight(.semibold))
+        }
+        .listRowBackground(Color.daySurface)
+        if !available.isEmpty {
+            Section {
+                ForEach(available) { habit in
+                    if selected.count < draft.style.limit || draft.style == .months {
+                        Button {
+                            if draft.style == .months { draft.habitIDs = [habit.id] }
+                            else if selected.count < draft.style.limit { draft.habitIDs.append(habit.id) }
+                        } label: {
+                            availableRow(habit, replacing: draft.style == .months && !selected.isEmpty)
+                        }
+                    } else {
+                        Menu {
+                            ForEach(selected) { current in
+                                Button("Replace \(current.name)") {
+                                    if let index = draft.habitIDs.firstIndex(of: current.id) {
+                                        draft.habitIDs[index] = habit.id
+                                    }
+                                }
+                            }
+                        } label: {
+                            availableRow(habit, replacing: true)
+                        }
+                    }
+                }
+            } header: {
+                Text("More habits").textCase(nil).font(.subheadline.weight(.semibold))
+            }
+            .listRowBackground(Color.daySurface)
         }
     }
 
-    private func selectedRow(_ habit: Habit) -> some View {
+    // Keep the extra selections when comparing one-, three- and four-habit designs.
+    private func changeDesign(_ design: Layout) {
+        let all = draft.habitIDs + overflow.filter { !draft.habitIDs.contains($0) }
+        draft.useDesign(design)
+        draft.habitIDs = Array(all.prefix(design.limit))
+        overflow = Array(all.dropFirst(design.limit))
+    }
+
+    private func habitTitle(_ habit: Habit) -> some View {
+        HStack(spacing: 10) {
+            HabitBadge(habit: habit, side: 32)
+            Text(verbatim: habit.name).lineLimit(2).foregroundStyle(.primary).multilineTextAlignment(.leading)
+        }
+    }
+
+    private func availableRow(_ habit: Habit, replacing: Bool) -> some View {
         HStack {
-            Button {
-                draft.habitIDs.removeAll { $0 == habit.id }
-            } label: {
-                Image(systemName: "minus.circle").foregroundStyle(.red)
-            }
-            .accessibilityLabel("Remove \(habit.name) from widget")
-            Text(habit.name).lineLimit(2)
+            habitTitle(habit)
             Spacer()
+            Image(systemName: replacing ? "arrow.triangle.2.circlepath" : "plus.circle.fill")
+                .font(.title3).foregroundStyle(Color.dayBlue).accessibilityHidden(true)
+        }
+        .frame(minHeight: 40)
+        .contentShape(Rectangle())
+        .accessibilityLabel(replacing ? "Replace a habit with \(habit.name)" : "Add \(habit.name)")
+    }
+
+    private func selectedRow(_ habit: Habit) -> some View {
+        HStack(spacing: 2) {
+            habitTitle(habit)
+            Spacer(minLength: 4)
             if draft.style.limit > 1, let index = draft.habitIDs.firstIndex(of: habit.id) {
                 Button {
                     move(habit.id, by: -1)
                 } label: {
-                    Image(systemName: "chevron.up").frame(width: 30, height: 34)
+                    Image(systemName: "chevron.up").frame(width: 36, height: 44).contentShape(Rectangle())
                 }
                 .disabled(index == 0)
                 .accessibilityLabel("Move \(habit.name) earlier")
                 Button {
                     move(habit.id, by: 1)
                 } label: {
-                    Image(systemName: "chevron.down").frame(width: 30, height: 34)
+                    Image(systemName: "chevron.down").frame(width: 36, height: 44).contentShape(Rectangle())
                 }
                 .disabled(index == draft.habitIDs.count - 1)
                 .accessibilityLabel("Move \(habit.name) later")
             }
+            Button {
+                draft.habitIDs.removeAll { $0 == habit.id }
+            } label: {
+                Image(systemName: "minus.circle")
+                    .font(.title3).foregroundStyle(.red)
+                    .frame(width: 36, height: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel("Remove \(habit.name) from widget")
         }
         .buttonStyle(.borderless)
     }
@@ -296,6 +413,9 @@ struct PresetEditor: View {
         Section {
             PhotosPicker(selection: $pickerItem, matching: .images) {
                 Label(draft.photoID == nil ? "Choose photo" : "Replace photo", systemImage: "photo.on.rectangle")
+                    .font(.headline)
+                    .foregroundStyle(Color.dayBlue)
+                    .frame(maxWidth: .infinity, minHeight: 42)
             }
             if pickerItem != nil {
                 ProgressView("Preparing photo")
@@ -319,6 +439,7 @@ struct PresetEditor: View {
         } footer: {
             Text("The original stays in this app. Other apps with access to the same Keychain group can read the widget copy.")
         }
+        .listRowBackground(Color.daySurface)
         if photo != nil {
             Section {
                 slider("Zoom", $draft.zoom, 1...4, 0.01, String(format: "%.2f×", draft.zoom))
@@ -329,11 +450,13 @@ struct PresetEditor: View {
             } footer: {
                 Text("Drag or pinch on the preview. Zoom in for more room to move the photo.")
             }
+            .listRowBackground(Color.daySurface)
             Section("Adjustments") {
                 slider("Brightness", $draft.brightness, -0.5...0.5, 0.01, percent(draft.brightness))
                 slider("Blur", $draft.blur, 0...10, 0.25, String(format: "%.2f", draft.blur))
                 Button("Reset crop and adjustments") { resetPhoto() }
             }
+            .listRowBackground(Color.daySurface)
         }
     }
 
@@ -426,7 +549,8 @@ struct PresetEditor: View {
                         Text(String(count))
                             .font(.subheadline.weight(.semibold))
                             .frame(maxWidth: .infinity, minHeight: 34)
-                            .background(grid.daysShown == count ? Color.teal.opacity(0.18) : Color.clear, in: Capsule())
+                            .foregroundStyle(grid.daysShown == count ? Color.dayBlue : Color.secondary)
+                            .background(grid.daysShown == count ? Color.dayBlue.opacity(0.13) : Color.clear, in: Capsule())
                     }.accessibilityLabel("\(count) days")
                 }
             }
