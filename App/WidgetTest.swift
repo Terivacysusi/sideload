@@ -20,7 +20,7 @@ struct Trial: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Storage") {
+                Section("Build 2 - Storage") {
                     Text(store.scope).bold()
                     Text(store.scope == "Group" ? "Compare last writer and revision on both screens." :
                          "App Group unavailable. The widget has separate data and cannot see this photo.")
@@ -62,8 +62,12 @@ struct Trial: View {
                     }
                 }
             }.navigationTitle("WidgetTest V2")
+            .navigationBarTitleDisplayMode(.inline)
         }
-        .onAppear { read() }
+        .onAppear {
+            read()
+            WidgetCenter.shared.reloadAllTimelines()
+        }
         .onChange(of: phase) { _, value in if value == .active { read() } }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             read()

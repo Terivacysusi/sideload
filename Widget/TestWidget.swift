@@ -35,7 +35,7 @@ struct StaticView: View {
                 VStack(alignment: .leading) {
                     Image(systemName: "checkmark.seal").font(.title)
                     Text("WidgetTest").font(.headline)
-                    Text("Static widget OK").font(.caption)
+                    Text("Static - build 2").font(.caption)
                 }
             }
         }.containerBackground(for: .widget) { Color.clear }
@@ -44,7 +44,7 @@ struct StaticView: View {
 struct StaticTest: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "StaticTest", provider: Provider()) { _ in StaticView() }
-            .configurationDisplayName("Static test")
+            .configurationDisplayName("Static test - build 2")
             .description("Tests Home Screen and Lock Screen widgets.")
             .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
@@ -63,5 +63,5 @@ struct CounterTest: Widget {
     }
 }
 @main struct TestBundle: WidgetBundle {
-    var body: some Widget { StaticTest(); CounterTest(); HabitWidget() }
+    var body: some Widget { HabitWidget(); StaticTest() }
 }

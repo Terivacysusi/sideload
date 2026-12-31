@@ -10,7 +10,8 @@ struct Record: Codable {
 }
 
 struct Store {
-    static let kind = "HabitV2"
+    // Reuse the installed interactive widget identity during the gallery test.
+    static let kind = "CounterTest"
     static let group = "group.com.widgettest.demo"
     let root: URL
     let scope: String
@@ -30,7 +31,7 @@ struct Store {
         try transaction(nil, edit: { _ in })
     }
 
-    func transaction(_ writer: String?, edit: (inout Record) -> Void) throws -> Record {
+    func transaction(_ writer: String?, edit: (inout Record) throws -> Void) throws -> Record {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let fd = open(root.appendingPathComponent("habit.lock").path, O_CREAT | O_RDWR, 0o600)
         guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
@@ -45,7 +46,7 @@ struct Store {
             value = Record()
         }
         if let writer {
-            edit(&value)
+            try edit(&value)
             value.writer = writer
             value.revision += 1
             let encoder = PropertyListEncoder()
@@ -57,7 +58,7 @@ struct Store {
 
     func complete(_ done: Bool, day: Int, writer: String) throws -> Record {
         try transaction(writer) { record in
-            guard day == History.key(.now) else { return }
+            guard day == History.key(.now) else { throw CocoaError(.userCancelled) }
             if done { record.history.days.insert(day) }
             else { record.history.days.remove(day) }
         }

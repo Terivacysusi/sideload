@@ -1,6 +1,6 @@
 # Device validation log
 
-Baseline f9ddd61 compiled and installed per the tester. Static widget visible. V2 results pending.
+Baseline f9ddd61 compiled and installed per the tester. Static widget visible. V2 build 1 compiled and installed. The app reported App only and the original counter worked. Four gallery pages remained after reboot with no visible Habit V2. Build 2 reuses the counter slot. Check for the build 2 label on both surfaces even if the gallery title remains cached.
 
 1. In Actions check the history step, Xcode output and embedded extension separately. A waiting runner has no compiler result.
 2. Extract GroupProbe-IPA and re-sign GroupProbe.ipa with Sideloadly, retaining app extensions. Use the existing account and identifiers. If signing or installation fails, record the exact error and use WidgetTest-IPA as the unsigned control. Avoid deleting the existing app.
