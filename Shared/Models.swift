@@ -44,12 +44,25 @@ struct Preset: Codable, Identifiable, Equatable {
     // Nil preserves the exact grid saved by earlier versions.
     var displayDays: Int?
     var animateChanges: Bool?
+    // A separate medium configuration keeps the compact 28-day limit local to this size.
+    var mediumDays: Int?
+    var mediumColumns: Int?
+    var mediumRows: Int?
 
     var columns: Int { min(14, max(3, weeks)) }
     var rows: Int { min(8, max(1, gridRows ?? 3)) }
     var cellGap: Double { min(4, max(0, gridGap ?? 1.4)) }
     var daysShown: Int { min(112, max(1, displayDays ?? columns * rows)) }
     var animationsOn: Bool { animateChanges ?? true }
+
+    func grid(medium: Bool) -> Preset {
+        guard medium else { return self }
+        var grid = self
+        grid.weeks = min(14, max(3, mediumColumns ?? 7))
+        grid.gridRows = min(8, max(1, mediumRows ?? 4), 28 / grid.weeks)
+        grid.displayDays = mediumDays.map { min(28, max(1, $0)) }
+        return grid
+    }
 
     // Distribute partial weeks between the rows, keeping the whole width in use.
     var rowLengths: [Int] {
@@ -63,7 +76,7 @@ struct Preset: Codable, Identifiable, Equatable {
 
     func dayKeys(ending date: Date, medium: Bool, calendar: Calendar = History.calendar) -> [Int] {
         let today = calendar.startOfDay(for: date)
-        let count = daysShown
+        let count = grid(medium: medium).daysShown
         return (0..<count).map { index in
             let offset = medium ? -index : index + 1 - count
             guard let day = calendar.date(byAdding: .day, value: offset, to: today) else { return 0 }

@@ -259,7 +259,7 @@ private struct HeatCells: View {
     }
 
     private func cells(in size: CGSize) -> Grid {
-        let lengths = preset.rowLengths
+        let lengths = preset.grid(medium: medium).rowLengths
         let gutter = min(CGFloat(preset.cellGap), size.width / CGFloat(lengths.max() ?? 1) * 0.42,
                          size.height / CGFloat(lengths.count) * 0.42)
         let h = max(0, (size.height - gutter * CGFloat(lengths.count - 1)) / CGFloat(lengths.count))

@@ -60,7 +60,7 @@ import UIKit
                   let sharedImage = UIImage(data: bytes) else {
                 throw StorageError("Missing Quad or shared photo fixture")
             }
-            quad.displayDays = 17
+            quad.mediumDays = 17
             var expected = habits
             for (stage, done) in [("before", false), ("after", true), ("undo", false)] {
                 try Store.complete(id: id, done: done, day: day)

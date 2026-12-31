@@ -134,6 +134,15 @@ func checkHeatmapDays() throws {
     var preset = try JSONDecoder().decode(Preset.self, from: oldJSON)
     precondition(preset.displayDays == nil && preset.daysShown == 28)
     precondition(preset.rowLengths == [7, 7, 7, 7])
+    let fresh = Preset(name: "Medium", style: .quad)
+    precondition(fresh.grid(medium: true).rowLengths == [7, 7, 7, 7])
+    precondition(fresh.grid(medium: false).rowLengths == [6, 6, 6])
+    var custom = fresh
+    custom.mediumColumns = 6
+    custom.mediumRows = 3
+    precondition(custom.grid(medium: true).daysShown == 18)
+    custom.mediumDays = 28
+    precondition(custom.grid(medium: true).rowLengths == [7, 7, 7, 7])
 
     let end = date(3, 9)
     for count in 1...112 {
@@ -143,10 +152,14 @@ func checkHeatmapDays() throws {
         precondition((1...8).contains(lengths.count))
         precondition(lengths.allSatisfy { (1...14).contains($0) })
         precondition(lengths.max()! - lengths.min()! <= 1)
+        preset.mediumDays = count
+        let medium = preset.grid(medium: true)
+        precondition(medium.daysShown == min(count, 28))
+        precondition(medium.rowLengths.reduce(0, +) == min(count, 28))
         let keys = preset.dayKeys(ending: end, medium: true, calendar: calendar)
-        precondition(keys.count == count && keys.first == 20260309)
+        precondition(keys.count == min(count, 28) && keys.first == 20260309)
         let other = preset.dayKeys(ending: end, medium: false, calendar: calendar)
-        precondition(other == Array(keys.reversed()))
+        precondition(other.count == count && Array(other.reversed().prefix(28)) == keys)
         for (index, key) in keys.enumerated() {
             let expected = calendar.date(byAdding: .day, value: -index, to: end)!
             precondition(key == History.key(expected, calendar))
@@ -157,14 +170,17 @@ func checkHeatmapDays() throws {
     preset.displayDays = 113
     precondition(preset.daysShown == 112)
     preset.displayDays = 17
+    preset.mediumDays = 20
     let encoded = try PropertyListEncoder().encode(preset)
     let decoded = try PropertyListDecoder().decode(Preset.self, from: encoded)
     precondition(decoded.daysShown == 17 && decoded.rowLengths == preset.rowLengths)
+    precondition(decoded.grid(medium: true).daysShown == 20)
     preset.displayDays = nil
     precondition(preset.rowLengths == [7, 7, 7, 7])
 
     // At local midnight, DST must never skip or duplicate a day.
     preset.displayDays = 3
+    preset.mediumDays = 3
     for (boundary, expected) in [(date(3, 9), [20260309, 20260308, 20260307]),
                                  (date(11, 2), [20261102, 20261101, 20261031]),
                                  (date(1, 1), [20260101, 20251231, 20251230])] {

@@ -1,3 +1,6 @@
+## Dayframe build 9
+
+Medium has a separate 28-day maximum and a default of four rows with seven days each. Test the first cell and change the slider while previewing Medium. Existing small and large settings are unchanged.
 ## Dayframe build 8
 
 Run 10 passed for build 7. Build 8 adds a medium-only day order, isolated animation of the current cell, exact counts and an option to disable animation. Previous layouts retain their rows and columns. Simulator smoke checks include 17 days before completion, after completion and after undo. On the phone, check a medium Quad preset for a single top-left change, test undo, then verify placement after local midnight. Confirm the appearance with Reduce Motion enabled as well.

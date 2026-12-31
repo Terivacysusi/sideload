@@ -69,7 +69,9 @@ private struct LibraryArchive: Codable {
                   (10...24).contains(p.textSize), (16...36).contains(p.buttonSize),
                   (0.099...0.301).contains(p.streakWidth), (3...14).contains(p.weeks),
                   (1...8).contains(p.gridRows ?? 3), (0...4).contains(p.gridGap ?? 1.4),
-                  (1...112).contains(p.displayDays ?? 18) else { throw invalid }
+                  (1...112).contains(p.displayDays ?? 18), (1...28).contains(p.mediumDays ?? 28),
+                  (3...14).contains(p.mediumColumns ?? 7), (1...8).contains(p.mediumRows ?? 4),
+                  (p.mediumColumns ?? 7) * (p.mediumRows ?? 4) <= 28 else { throw invalid }
             for hex in [p.text, p.accent, p.background, p.divider, p.empty] {
                 guard hex.utf8.count == 7, hex.first == "#", hex.dropFirst().allSatisfy({ $0.isHexDigit }) else { throw invalid }
             }

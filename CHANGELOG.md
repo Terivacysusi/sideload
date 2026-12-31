@@ -6,3 +6,4 @@
 - Build 6 fixes editing during image loading, restores missing photo data from originals when available and prefers existing libraries after signing. Simulator tests run after packaging.
 - Build 7 moves Quad controls into the header and introduces adjustable full-width day grids.
 - Build 8 lights the top left cell on medium Quad widgets, adds precise day counts and lets you turn completion animations on or off.
+- Build 9 shows four weeks by default on medium widgets. Both the exact slider and the custom grid respect a 28-day limit there.
