@@ -28,7 +28,7 @@ struct Store {
             scope = "Group"
         } else {
             root = files.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            scope = Bundle.main.bundleURL.pathExtension == "appex" ? "Widget only" : "App only"
+            scope = Bridge.current != nil ? "Keychain test" : Bundle.main.bundleURL.pathExtension == "appex" ? "Widget only" : "App only"
         }
     }
 
@@ -37,6 +37,9 @@ struct Store {
     }
 
     func transaction(_ writer: String?, edit: (inout Record) throws -> Void) throws -> Record {
+        if scope == "Keychain test", let bridge = Bridge.current {
+            return try bridge.transaction(writer, edit: edit)
+        }
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let fd = open(root.appendingPathComponent("habit.lock").path, O_CREAT | O_RDWR, 0o600)
         guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }

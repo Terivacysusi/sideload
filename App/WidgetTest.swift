@@ -20,11 +20,19 @@ struct Trial: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Build 3 - Storage") {
+                Section("Build 4 - Storage") {
                     Text(store.scope).bold()
-                    Text(Signing.summary).font(.footnote).textSelection(.enabled)
-                    Text(store.scope == "Group" ? "Compare last writer and revision on both screens." :
+                    if store.scope == "Keychain test" {
+                        Text("New test history. Tap Send test, then complete the habit on the widget. Check for Widget and the same revision here.")
+                        Button("Send test") { update { try store.transaction("App") { _ in } } }
+                        Text("Use a nonprivate test image. The thumbnail is stored in a shared Keychain group on this device until cleared.")
+                    } else {
+                        Text(Signing.summary).font(.footnote)
+                    }
+                    if store.scope != "Keychain test" {
+                        Text(store.scope == "Group" ? "Compare last writer and revision on both screens." :
                          "App Group unavailable. The widget has separate data and cannot see this photo.")
+                    }
                     if let issue { Text(issue).foregroundStyle(.red) }
                     Button("Read again and request widget refresh") {
                         read()
@@ -56,6 +64,11 @@ struct Trial: View {
                                 if issue == nil { self.draft = nil }
                             }
                             Button("Discard preview") { self.draft = nil }
+                        }
+                        if r.photo != nil {
+                            Button("Clear test photo") {
+                                update { try store.transaction("App") { $0.photo = nil } }
+                            }
                         }
                         Button(r.white ? "Use black text" : "Use white text") {
                             update { try store.transaction("App") { $0.white.toggle() } }
@@ -94,11 +107,15 @@ struct Trial: View {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: 1200
+            kCGImageSourceThumbnailMaxPixelSize: 640
         ]
         guard let source = CGImageSourceCreateWithData(bytes as CFData, nil),
               let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-        return UIImage(cgImage: cg).jpegData(compressionQuality: 0.94)
+        let image = UIImage(cgImage: cg)
+        for quality in [CGFloat(0.88), 0.72, 0.52, 0.35, 0.2, 0.1] {
+            if let jpeg = image.jpegData(compressionQuality: quality), jpeg.count <= 48000 { return jpeg }
+        }
+        return nil
     }
 
     func read() {
