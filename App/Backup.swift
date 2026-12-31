@@ -62,7 +62,7 @@ private struct LibraryArchive: Codable {
             }
         }
         for p in library.presets {
-            guard validName(p.name), p.habitIDs.count <= 4, Set(p.habitIDs).count == p.habitIDs.count,
+            guard validName(p.name), p.habitIDs.count <= p.style.limit, Set(p.habitIDs).count == p.habitIDs.count,
                   Set(p.habitIDs).isSubset(of: ids), (1...4).contains(p.zoom), (-1...1).contains(p.panX),
                   (-1...1).contains(p.panY), (-0.5...0.5).contains(p.brightness), (0...10).contains(p.blur),
                   (0...1).contains(p.dividerOpacity), (0...1).contains(p.emptyOpacity),

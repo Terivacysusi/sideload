@@ -10,7 +10,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check calendar history
         run: |
-          swiftc Shared/History.swift Shared/Models.swift Shared/Store.swift Tests/MemoryBridge.swift Tests/main.swift -o "$RUNNER_TEMP/history"
+          swiftc Shared/History.swift Shared/Models.swift Shared/MonthCanvas.swift Shared/Store.swift Tests/MemoryBridge.swift Tests/MonthChecks.swift Tests/main.swift -o "$RUNNER_TEMP/history"
           "$RUNNER_TEMP/history"
       - name: Generate Xcode project
         run: |
@@ -44,7 +44,7 @@ jobs:
           name: GroupProbe-IPA
           path: GroupProbe.ipa
       - name: Exercise the library and layouts on an iPhone simulator
-        timeout-minutes: 12
+        timeout-minutes: 20
         run: bash Tools/simulator.sh
       - uses: actions/upload-artifact@v4
         if: always() && hashFiles('Smoke/*.png') != ''

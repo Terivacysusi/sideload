@@ -42,7 +42,7 @@ struct PresetEditor: View {
     init(preset: Preset, habits: [Habit], photo: UIImage?,
          onSave: @escaping (Preset, Data?, Data?) async throws -> Void) {
         var value = preset
-        value.habitIDs = Array(preset.selected(habits).prefix(4).map(\.id))
+        value.habitIDs = preset.selected(habits).map(\.id)
         _draft = State(initialValue: value)
         _photo = State(initialValue: photo)
         self.habits = habits
@@ -217,12 +217,19 @@ struct PresetEditor: View {
                 .focused($naming)
                 .submitLabel(.done)
                 .onSubmit { naming = false }
-            Picker("Design", selection: $draft.style) {
-                Text("Classic").tag(Layout.classic)
-                Text("Quad Heatmap").tag(Layout.quad)
+            Picker("Design", selection: Binding(get: { draft.style }, set: { draft.useDesign($0) })) {
+                ForEach(Layout.allCases, id: \.self) { design in
+                    Text(design.rawValue).tag(design)
+                }
             }
         } footer: {
-            Text("Choose this preset in Edit Widget on your Home Screen. Add the size you prefer there.")
+            if draft.style == .months {
+                Text("Tap the icon next to the name on the widget to complete or undo today. A dot marks today until you complete it.")
+            } else if draft.style == .list {
+                Text("The count tracks today’s completions for the habits you choose below.")
+            } else {
+                Text("Choose this preset in Edit Widget on your Home Screen. Add the size you prefer there.")
+            }
         }
         Section {
             ForEach(selected) { habit in
@@ -232,17 +239,18 @@ struct PresetEditor: View {
                 Text("Choose at least one habit.").foregroundStyle(.secondary)
             }
         } header: {
-            Text("On this widget · \(selected.count) of 4")
+            Text("On this widget · \(selected.count) of \(draft.style.limit)")
         }
         if !available.isEmpty {
             Section("More habits") {
                 ForEach(available) { habit in
                     Button {
-                        if selected.count < 4 { draft.habitIDs.append(habit.id) }
+                        if draft.style == .months { draft.habitIDs = [habit.id] }
+                        else if selected.count < draft.style.limit { draft.habitIDs.append(habit.id) }
                     } label: {
-                        Label(habit.name, systemImage: "plus.circle")
+                        Label(habit.name, systemImage: draft.style == .months ? "arrow.triangle.2.circlepath" : "plus.circle")
                     }
-                    .disabled(selected.count >= 4)
+                    .disabled(draft.style != .months && selected.count >= draft.style.limit)
                 }
             }
         }
@@ -258,7 +266,7 @@ struct PresetEditor: View {
             .accessibilityLabel("Remove \(habit.name) from widget")
             Text(habit.name).lineLimit(2)
             Spacer()
-            if let index = draft.habitIDs.firstIndex(of: habit.id) {
+            if draft.style.limit > 1, let index = draft.habitIDs.firstIndex(of: habit.id) {
                 Button {
                     move(habit.id, by: -1)
                 } label: {
@@ -341,6 +349,12 @@ struct PresetEditor: View {
 
     @ViewBuilder private var styleOptions: some View {
         if draft.style == .quad { heatmapOptions }
+        if draft.style == .months {
+            Section("Calendar") {
+                colorRow("Empty cells", $draft.empty)
+                slider("Empty cell opacity", $draft.emptyOpacity, 0...1, 0.01, percent(draft.emptyOpacity))
+            }
+        }
         Section("Text") {
             colorRow("Text color", $draft.text)
             slider("Size", $draft.textSize, 10...24, 1, "\(Int(draft.textSize)) pt")
@@ -349,8 +363,10 @@ struct PresetEditor: View {
         }
         Section("Check buttons") {
             colorRow("Accent", $draft.accent)
-            slider("Size", $draft.buttonSize, 16...36, 1, "\(Int(draft.buttonSize)) pt")
-            Toggle("Square buttons", isOn: $draft.squareButtons)
+            if !draft.style.fullWidth {
+                slider("Size", $draft.buttonSize, 16...36, 1, "\(Int(draft.buttonSize)) pt")
+                Toggle("Square buttons", isOn: $draft.squareButtons)
+            }
             Toggle("Animate completion", isOn: Binding(
                 get: { draft.animationsOn }, set: { draft.animateChanges = $0 }
             ))
@@ -359,12 +375,14 @@ struct PresetEditor: View {
             colorRow("Line color", $draft.divider)
             slider("Opacity", $draft.dividerOpacity, 0...1, 0.01, percent(draft.dividerOpacity))
         }
-        Section("Streak") {
-            Toggle("Show streak", isOn: $draft.showStreak)
-            if draft.showStreak {
-                Toggle("Show flame", isOn: $draft.showFlame)
-                if draft.style == .classic {
-                    slider("Column width", $draft.streakWidth, 0.1...0.3, 0.01, percent(draft.streakWidth))
+        if draft.style != .months {
+            Section("Streak") {
+                Toggle("Show streak", isOn: $draft.showStreak)
+                if draft.showStreak {
+                    Toggle("Show flame", isOn: $draft.showFlame)
+                    if draft.style == .classic {
+                        slider("Column width", $draft.streakWidth, 0.1...0.3, 0.01, percent(draft.streakWidth))
+                    }
                 }
             }
         }
@@ -424,12 +442,12 @@ struct PresetEditor: View {
                     Button("Use \(grid.columns) × \(grid.rows) grid instead") { setDays(nil) }
                 }
                 if medium {
-                    Button("Reset to 28 days") { setGrid(7, 4) }
+                    Button("Reset to 28 days") { setGrid(14, 2) }
                 }
                 Text("Changing rows or columns sets the day count to fit that grid.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
-            slider("Minimum gap", Binding(get: { draft.cellGap }, set: { draft.gridGap = $0 }),
+            slider("Gap", Binding(get: { draft.cellGap }, set: { draft.gridGap = $0 }),
                    0...4, 0.1, String(format: "%.1f pt", draft.cellGap))
             colorRow("Empty cells", $draft.empty)
             slider("Empty cell opacity", $draft.emptyOpacity, 0...1, 0.01, percent(draft.emptyOpacity))

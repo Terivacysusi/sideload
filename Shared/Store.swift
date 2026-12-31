@@ -95,7 +95,7 @@ enum Store {
 
     // Keep the build 4 test streak, without copying an old private image automatically.
     private static func initial(_ b: Bridge) throws -> Library {
-        var first = Habit(id: UUID(uuidString: "85D742BA-2E1D-47B9-BB95-5573E42488B5")!, name: "Daily habit")
+        var first = Habit(id: Habit.starterID, name: "Daily habit")
         if let raw = try b.legacy.fetch("habit") {
             first.history = try PropertyListDecoder().decode(Legacy.self, from: raw).history
             if let key = first.history.days.min(),

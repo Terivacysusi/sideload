@@ -21,14 +21,25 @@ struct CheckGlyph: View {
     var body: some View {
         let shape = preset.squareButtons ? "square" : "circle"
         let animate = preset.animationsOn && !reduced
-        Image(systemName: done ? "checkmark.\(shape).fill" : shape)
-            .font(.system(size: min(CGFloat(preset.buttonSize), target * 0.86), weight: .medium))
-            .foregroundStyle(Color(hex: done ? preset.accent : preset.text))
-            .contentTransition(animate ? .symbolEffect(.replace) : .identity)
-            .animation(animate ? .easeOut(duration: 0.25) : nil, value: done)
-            .frame(width: target, height: target)
-            .contentShape(Rectangle())
-            .accessibilityLabel(Text(done ? "Undo \(habit.name)" : "Complete \(habit.name)"))
+        ZStack {
+            switch preset.style {
+            case .months:
+                MonthCheckSymbol(done: done, target: target)
+                    .foregroundStyle(Color(hex: done ? preset.accent : preset.text))
+            case .list:
+                ListCheckSymbol(done: done, target: target)
+            case .classic, .quad:
+                Image(systemName: done ? "checkmark.\(shape).fill" : shape)
+                    .font(.system(size: min(CGFloat(preset.buttonSize), target * 0.86), weight: .medium))
+                    .foregroundStyle(Color(hex: done ? preset.accent : preset.text))
+                    .contentTransition(animate ? .symbolEffect(.replace) : .identity)
+            }
+        }
+        .animation(animate ? .easeOut(duration: 0.25) : nil, value: done)
+        .frame(width: target, height: target)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(done ? "Undo \(habit.name)" : "Complete \(habit.name)"))
     }
 }
 
@@ -82,25 +93,34 @@ struct HabitCanvas<Control: View>: View {
     let control: (Habit, Bool, CheckGlyph) -> Control
 
     var body: some View {
-        let selected = Array(preset.selected(habits).prefix(4))
+        let selected = preset.selected(habits)
         GeometryReader { proxy in
             let size = proxy.size
-            let inset: CGFloat = size.width < 230 ? 9 : (size.height > 220 ? 17 : 12)
+            let inset: CGFloat = preset.style.fullWidth ? 0 : (size.width < 230 ? 9 : (size.height > 220 ? 17 : 12))
             let box = CGSize(width: max(1, size.width - inset * 2), height: max(1, size.height - inset * 2))
             ZStack {
                 Color(hex: preset.background)
                 if let photo {
                     PhotoLayer(image: photo, preset: preset, size: size)
+                } else if preset.background == preset.style.background && preset.style.fullWidth {
+                    backdrop
                 }
                 Group {
-                    if selected.isEmpty {
+                    if let first = selected.first {
+                        switch preset.style {
+                        case .classic:
+                            classic(selected, box)
+                        case .quad:
+                            quad(selected, box, medium: size.width > size.height * 1.35)
+                        case .months:
+                            MonthCanvas(preset: preset, habit: first, date: date, control: control)
+                        case .list:
+                            HabitListCanvas(preset: preset, habits: selected, date: date, control: control)
+                        }
+                    } else {
                         Text("Choose habits in the app")
                             .font(.system(size: 15, weight: .semibold))
                             .multilineTextAlignment(.center)
-                    } else if preset.style == .classic {
-                        classic(selected, box)
-                    } else {
-                        quad(selected, box, medium: size.width > size.height * 1.35)
                     }
                 }
                 .frame(width: box.width, height: box.height)
@@ -110,6 +130,19 @@ struct HabitCanvas<Control: View>: View {
             .frame(width: size.width, height: size.height)
             .clipped()
         }
+    }
+
+    private var backdrop: some View {
+        let months = preset.style == .months
+        return LinearGradient(colors: [Color(hex: months ? "#201209" : "#141014"),
+                                       Color(hex: months ? "#181508" : "#101419"),
+                                       Color(hex: months ? "#0D1510" : "#0C151D")],
+                              startPoint: .leading, endPoint: .trailing)
+            .overlay {
+                LinearGradient(colors: [.clear, Color(hex: months ? "#171606" : "#1D1009").opacity(months ? 0.62 : 0.48)],
+                               startPoint: .center, endPoint: months ? .bottom : .bottomLeading)
+            }
+            .allowsHitTesting(false)
     }
 
     private var divider: Color { Color(hex: preset.divider).opacity(preset.dividerOpacity) }

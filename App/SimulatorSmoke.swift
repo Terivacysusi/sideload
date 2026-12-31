@@ -27,10 +27,16 @@ import UIKit
             }
             let jpeg = try await ImageTools.widgetJPEG(from: original)
             guard let image = UIImage(data: jpeg) else { throw StorageError("JPEG decode failed") }
-            for style in Layout.allCases {
-                let preset = Preset(name: style.rawValue, style: style, habitIDs: habits.map(\.id))
+            let presets = Layout.allCases.map { style in
+                var preset = Preset(name: style.rawValue, habitIDs: habits.map(\.id))
+                preset.useDesign(style)
+                return preset
+            }
+            for preset in presets {
+                let style = preset.style
                 for size in [CGSize(width: 158, height: 158), CGSize(width: 338, height: 158), CGSize(width: 338, height: 354)] {
-                    let view = HabitCanvas(preset: preset, habits: habits, photo: image, date: today) { _, _, glyph in glyph }
+                    let view = HabitCanvas(preset: preset, habits: habits, photo: style.fullWidth ? nil : image,
+                                           date: today) { _, _, glyph in glyph }
                         .frame(width: size.width, height: size.height)
                     let renderer = ImageRenderer(content: view)
                     renderer.scale = 3
@@ -41,7 +47,31 @@ import UIKit
                     try data.write(to: folder.appendingPathComponent(filename))
                 }
             }
-            log += "Rendered six layouts with a synthetic image.\n"
+            log += "Rendered all four designs at three widget sizes.\n"
+            // Fixed, synthetic data for comparing the three medium layouts on any run date.
+            let sampleDay = calendar.date(from: DateComponents(year: 2026, month: 12, day: 31, hour: 12))!
+            var samples = ["Daily review", "Run 5 km", "Water plants", "Make tea"].map { Habit(name: $0) }
+            samples[0].history.days = Set(20261215...20261221)
+            samples[1].history.days = Set(20261228...20261230)
+            for (style, file) in [(Layout.months, "Calendar"), (.list, "List"), (.quad, "Quad28")] {
+                var preset = Preset(name: file, habitIDs: samples.map(\.id))
+                preset.useDesign(style)
+                for (stage, done) in [("before", false), ("after", true), ("undo", false)] {
+                    var sample = Library(habits: samples)
+                    try sample.mark(id: samples[0].id, done: done, day: History.key(sampleDay), today: History.key(sampleDay))
+                    samples = sample.habits
+                    let view = HabitCanvas(preset: preset, habits: samples, photo: nil, date: sampleDay) { _, _, glyph in glyph }
+                        .frame(width: 344.67, height: 162)
+                        .clipShape(RoundedRectangle(cornerRadius: 29, style: .continuous))
+                    let renderer = ImageRenderer(content: view)
+                    renderer.scale = 3
+                    guard let data = renderer.uiImage?.pngData(), data.count > 1500 else {
+                        throw StorageError("Could not render \(file) at \(stage)")
+                    }
+                    try data.write(to: folder.appendingPathComponent("\(file)-\(stage).png"))
+                }
+            }
+            log += "Rendered calendar, list and 28-day Quad before and after completion and undo.\n"
             let photo = UUID()
             try Store.savePhoto(jpeg, id: photo)
             let bytes = try Store.photo(photo)
@@ -49,8 +79,10 @@ import UIKit
             log += "JPEG passed through the simulator Keychain (\(bytes.count) bytes).\n"
             let library = try Store.update { value in
                 value.habits = habits
-                value.presets = Layout.allCases.map {
-                    Preset(name: $0.rawValue, style: $0, habitIDs: habits.map(\.id), photoID: photo)
+                value.presets = presets.map { preset in
+                    var copy = preset
+                    copy.photoID = photo
+                    return copy
                 }
             }
             guard try Store.read() == library else { throw StorageError("Library roundtrip failed") }

@@ -136,14 +136,20 @@ func checkHeatmapDays() throws {
     precondition(preset.displayDays == nil && preset.daysShown == 28)
     precondition(preset.rowLengths == [7, 7, 7, 7])
     let fresh = Preset(name: "Medium", style: .quad)
-    precondition(fresh.grid(medium: true).rowLengths == [7, 7, 7, 7])
+    precondition(fresh.grid(medium: true).rowLengths == [14, 14])
     precondition(fresh.grid(medium: false).rowLengths == [6, 6, 6])
     var custom = fresh
+    custom.mediumColumns = 7
+    custom.mediumRows = 4
+    precondition(custom.grid(medium: true).rowLengths == [7, 7, 7, 7])
     custom.mediumColumns = 6
     custom.mediumRows = 3
     precondition(custom.grid(medium: true).daysShown == 18)
+    precondition(custom.grid(medium: true).rowLengths == [6, 6, 6])
     custom.mediumDays = 28
-    precondition(custom.grid(medium: true).rowLengths == [7, 7, 7, 7])
+    precondition(custom.grid(medium: true).rowLengths == [14, 14])
+    custom.mediumDays = nil
+    precondition(custom.grid(medium: true).rowLengths == [6, 6, 6])
 
     let end = date(3, 9)
     for count in 1...112 {
@@ -157,6 +163,8 @@ func checkHeatmapDays() throws {
         let medium = preset.grid(medium: true)
         precondition(medium.daysShown == min(count, 28))
         precondition(medium.rowLengths.reduce(0, +) == min(count, 28))
+        let n = min(count, 28)
+        precondition(medium.rowLengths == (n <= 12 ? [n] : [(n + 1) / 2, n / 2]))
         let keys = preset.dayKeys(ending: end, medium: true, calendar: calendar)
         precondition(keys.count == min(count, 28) && keys.first == 20260309)
         let other = preset.dayKeys(ending: end, medium: false, calendar: calendar)
@@ -211,12 +219,19 @@ func checkSquares(_ size: CGSize, _ lengths: [Int], _ spacing: Double) {
     let epsilon: CGFloat = 0.00001
     let side = rects[0].width
     precondition(side > 0)
+    let widest = CGFloat(lengths.max()!)
+    let rows = CGFloat(lengths.count)
+    let safeGap = min(CGFloat(spacing), 0.42 * min(size.width / widest, size.height / rows))
+    let right = rects.map { $0.maxX }.max()!
+    precondition(abs(rects[0].minX - (size.width - right)) < epsilon)
+    precondition(abs(rects[0].minY - (size.height - rects.last!.maxY)) < epsilon)
     var offset = 0
     var lastBottom: CGFloat = 0
     for length in lengths {
         let start = rects[offset]
         precondition(start.minY >= lastBottom - epsilon)
-        var firstGap: CGFloat?
+        precondition(abs(start.minX - rects[0].minX) < epsilon)
+        if offset > 0 { precondition(abs(start.minY - lastBottom - safeGap) < epsilon) }
         for column in 0..<length {
             let cell = rects[offset + column]
             precondition(abs(cell.width - side) < epsilon && abs(cell.height - side) < epsilon)
@@ -226,8 +241,7 @@ func checkSquares(_ size: CGSize, _ lengths: [Int], _ spacing: Double) {
             if column > 0 {
                 let gap = cell.minX - rects[offset + column - 1].maxX
                 precondition(gap >= -epsilon)
-                if let firstGap { precondition(abs(gap - firstGap) < epsilon) }
-                else { firstGap = gap }
+                precondition(abs(gap - safeGap) < epsilon)
             }
         }
         offset += length
@@ -244,8 +258,9 @@ func checkAllSquareGrids() {
         let isMedium = size == medium
         var preset = Preset(name: "Tiles", style: .quad)
         for gap in [0.0, 0.1, 1.4, 2.5, 4.0] {
-            checkSquares(size, [7, 7, 7, 7], gap)
+            checkSquares(size, [14, 14], gap)
             checkSquares(size, [6, 6, 5], gap)
+            checkSquares(size, [7, 7, 1], gap)
             for count in 1...(isMedium ? 28 : 112) {
                 preset.displayDays = count
                 preset.mediumDays = count
@@ -258,3 +273,37 @@ func checkAllSquareGrids() {
     print("Square day cell sizes, spacing and bounds checks passed")
 }
 checkAllSquareGrids()
+checkMonthLayouts()
+
+func checkDesignUpgrade() throws {
+    let starter = Habit(id: Habit.starterID, name: "Daily habit")
+    let items = ["One", "Two", "Three"].map { Habit(name: $0) }
+    let ids = items.map(\.id)
+    var original = Preset(name: Layout.list.rawValue, style: .quad, habitIDs: [starter.id] + ids)
+    original.mediumColumns = 7
+    original.mediumRows = 4
+    original.photoID = UUID()
+    original.emptyOpacity = 0.44
+    var lib = Library(habits: [starter] + Array(items.reversed()), presets: [original])
+    let legacy = try PropertyListEncoder().encode(lib)
+    lib = try PropertyListDecoder().decode(Library.self, from: legacy)
+    lib.installDesigns()
+    precondition(lib.presets.count == 3)
+    precondition(lib.presets[0].id == original.id && lib.presets[0].photoID == original.photoID)
+    precondition(lib.presets[0].emptyOpacity == original.emptyOpacity)
+    precondition(lib.presets[0].grid(medium: true).rowLengths == [14, 14])
+    precondition(lib.presets[1].style == .months && lib.presets[1].habitIDs == [ids[2]])
+    precondition(lib.presets[2].style == .list && lib.presets[2].habitIDs == ids)
+    precondition(lib.presets[2].name != original.name)
+    precondition(lib.presets.dropFirst().allSatisfy { $0.photoID == nil && $0.accent == "#FFFFFF" })
+    lib.presets.removeLast()
+    lib.presets[0] = original
+    let before = lib
+    lib.installDesigns()
+    precondition(lib == before)
+    var firstLaunch = Library(habits: [starter])
+    firstLaunch.installDesigns()
+    precondition(firstLaunch.presets.allSatisfy { $0.habitIDs == [starter.id] })
+    print("Design upgrade, selection order, preservation and deletion checks passed")
+}
+try checkDesignUpgrade()

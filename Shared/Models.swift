@@ -2,6 +2,7 @@ import Foundation
 import CoreGraphics
 
 struct Habit: Codable, Identifiable, Equatable {
+    static let starterID = UUID(uuidString: "85D742BA-2E1D-47B9-BB95-5573E42488B5")!
     var id = UUID()
     var name: String
     var createdAt = Date()
@@ -9,7 +10,27 @@ struct Habit: Codable, Identifiable, Equatable {
     var history = History()
 }
 
-enum Layout: String, Codable, CaseIterable { case classic = "Classic", quad = "Quad Heatmap" }
+enum Layout: String, Codable, CaseIterable {
+    case classic = "Classic", quad = "Quad Heatmap"
+    case months = "Siste 4 måneder", list = "Alle vaner"
+
+    var limit: Int {
+        switch self {
+        case .months: return 1
+        case .list: return 3
+        case .classic, .quad: return 4
+        }
+    }
+
+    var fullWidth: Bool { self == .months || self == .list }
+    var background: String {
+        switch self {
+        case .months: return "#181509"
+        case .list: return "#10141A"
+        case .classic, .quad: return "#193D38"
+        }
+    }
+}
 
 struct Preset: Codable, Identifiable, Equatable {
     var id = UUID()
@@ -55,16 +76,50 @@ struct Preset: Codable, Identifiable, Equatable {
     var daysShown: Int { min(112, max(1, displayDays ?? columns * rows)) }
     var animationsOn: Bool { animateChanges ?? true }
 
-    func grid(medium: Bool) -> Preset {
-        guard medium else { return self }
-        var grid = self
-        grid.weeks = min(14, max(3, mediumColumns ?? 7))
-        grid.gridRows = min(8, max(1, mediumRows ?? 4), 28 / grid.weeks)
-        grid.displayDays = mediumDays.map { min(28, max(1, $0)) }
-        return grid
+    mutating func useDesign(_ design: Layout) {
+        let changed = style != design
+        style = design
+        habitIDs = Array(habitIDs.prefix(design.limit))
+        guard changed, design.fullWidth else { return }
+        background = design.background
+        accent = "#FFFFFF"
+        text = "#FFFFFF"
+        empty = "#FFFFFF"
+        divider = "#FFFFFF"
+        emptyOpacity = 0.15
+        dividerOpacity = 0.15
+        textSize = 20
+        bold = true
+        shadow = false
+        showStreak = true
+        showFlame = true
     }
 
-    // Distribute partial weeks between the rows, keeping the whole width in use.
+    struct GridSizing {
+        let columns: Int
+        let rows: Int
+        let displayDays: Int?
+        let rowLengths: [Int]
+        var daysShown: Int { rowLengths.reduce(0, +) }
+    }
+
+    func grid(medium: Bool) -> GridSizing {
+        guard medium else {
+            return GridSizing(columns: columns, rows: rows, displayDays: displayDays, rowLengths: rowLengths)
+        }
+        let width = min(14, max(3, mediumColumns ?? 14))
+        let height = min(8, max(1, mediumRows ?? 2), 28 / width)
+        let exact = mediumDays.map { min(28, max(1, $0)) }
+        let lengths: [Int]
+        if let n = exact {
+            lengths = n <= 12 ? [n] : [(n + 1) / 2, n / 2]
+        } else {
+            lengths = Array(repeating: width, count: height)
+        }
+        return GridSizing(columns: width, rows: height, displayDays: exact, rowLengths: lengths)
+    }
+
+    // Small and large retain their own day counts and weekly layout.
     var rowLengths: [Int] {
         guard displayDays != nil else { return Array(repeating: columns, count: rows) }
         let n = daysShown
@@ -85,12 +140,11 @@ struct Preset: Codable, Identifiable, Equatable {
     }
 
     func selected(_ habits: [Habit]) -> [Habit] {
-        habitIDs.compactMap { id in habits.first { $0.id == id && !$0.archived } }
+        habitIDs.prefix(style.limit).compactMap { id in habits.first { $0.id == id && !$0.archived } }
     }
 }
 
-// Fit the longest row and all rows with one side length. Extra room goes into
-// the intervals between indicators, never into the aspect ratio of a day.
+// Center the grid as one unit. Shorter rows line up with the first column.
 struct SquareGrid {
     let size: CGSize
     let lengths: [Int]
@@ -104,12 +158,15 @@ struct SquareGrid {
         let columns = CGFloat(widest)
         let gap = min(CGFloat(max(0, spacing)), 0.42 * min(width / columns, height / rows))
         let side = min((width - (columns - 1) * gap) / columns, (height - (rows - 1) * gap) / rows)
+        let pitch = side + gap
+        let left = (width - side - (columns - 1) * pitch) / 2
+        let top = (height - side - (rows - 1) * pitch) / 2
         var frames = [CGRect]()
         frames.reserveCapacity(lengths.reduce(0, +))
         for (row, count) in lengths.enumerated() {
-            let y = rows == 1 ? (height - side) / 2 : (height - side) * CGFloat(row) / (rows - 1)
+            let y = top + CGFloat(row) * pitch
             for column in 0..<count {
-                let x = count == 1 ? (width - side) / 2 : (width - side) * CGFloat(column) / CGFloat(count - 1)
+                let x = left + CGFloat(column) * pitch
                 frames.append(CGRect(x: x, y: y, width: side, height: side))
             }
         }
@@ -121,8 +178,35 @@ struct Library: Codable, Equatable {
     var habits: [Habit] = []
     var presets: [Preset] = []
     var revision = 0
+    var installedCalendarAndList: Bool?
 }
 extension Library {
+    // Upgrade once so deleting a template or choosing a custom 7 × 4 grid sticks.
+    mutating func installDesigns() {
+        guard installedCalendarAndList != true else { return }
+        installedCalendarAndList = true
+        for i in presets.indices where presets[i].mediumColumns == 7 && presets[i].mediumRows == 4 {
+            presets[i].mediumColumns = 14
+            presets[i].mediumRows = 2
+        }
+        // Prefer the user's existing Quad order. Leave their original presets first.
+        let quad = presets.first { $0.style == .quad }?.selected(habits) ?? []
+        let active = quad + habits.filter { !$0.archived && !quad.contains($0) }
+        let personal = active.filter { $0.id != Habit.starterID || $0.name != "Daily habit" }
+        let ids = (personal.isEmpty ? active : personal).prefix(Layout.list.limit).map(\.id)
+        for design in [Layout.months, .list] where presets.count < 500 {
+            var name = design.rawValue
+            var suffix = 2
+            while presets.contains(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
+                name = "\(design.rawValue) \(suffix)"
+                suffix += 1
+            }
+            var preset = Preset(name: name, habitIDs: design == .months ? Array(ids.suffix(1)) : ids)
+            preset.useDesign(design)
+            presets.append(preset)
+        }
+    }
+
     mutating func mark(id: UUID, done: Bool, day: Int, today: Int) throws {
         guard day == today else { throw StorageError("The day has changed. Try again.") }
         guard let pos = habits.firstIndex(where: { $0.id == id && !$0.archived }) else {

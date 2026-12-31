@@ -50,7 +50,7 @@ xcrun simctl launch "$udid" "$bundle" -DayframeSmoke
 
 step="collect Dayframe smoke results"
 mkdir -p Smoke
-deadline=$((SECONDS + 75))
+deadline=$((SECONDS + 120))
 while (( SECONDS < deadline )); do
     if [[ -s "$folder/result.txt" ]]; then break; fi
     sleep 1
@@ -60,7 +60,7 @@ for image in "$folder"/*.png; do
     cp "$image" Smoke/
 done
 if [[ ! -s "$folder/result.txt" ]]; then
-    echo "::error::Dayframe did not write a result in 75 seconds. Check app launch and the smoke entry point." >&2
+    echo "::error::Dayframe did not write a result in 120 seconds. Check app launch and the smoke entry point." >&2
     exit 1
 fi
 cp "$folder/result.txt" Smoke/

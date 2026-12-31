@@ -81,7 +81,7 @@ final class DayframeModel: ObservableObject {
     func refresh(reload: Bool = false) {
         do {
             let value = try Store.read()
-            library = value.revision == 0 ? try Store.update { _ in } : value
+            library = value.installedCalendarAndList == true ? value : try Store.update { $0.installDesigns() }
             date = Date()
             ready = true
             if reload {
@@ -188,7 +188,9 @@ struct SetupGuide: View {
             }
             Section("Using Dayframe") {
                 Text("Add another copy to use a different photo or group of habits. Tap any checkmark to undo today's completion.")
-                Text("Your streak stays active today if you completed yesterday. It resets after a missed day. Today is at the top left on medium heatmaps and at the bottom right on small and large ones. Choose how many days to show in Style.")
+                Text("In Siste 4 måneder, tap the icon beside the habit name to complete today or undo it. A dot marks today until you complete it.")
+                Text("Alle vaner shows up to three selected habits. Tap a plus to check one off. Your streak stays active today if you completed yesterday and resets after a missed day.")
+                Text("Quad shows today at the top left on medium and the bottom right on small and large. Choose how many days to show in Style.")
                 Text("If the old test widget stays visible after updating, remove just that widget and add Habit photo again.")
                 Text("Choose the standard full-color Home Screen appearance to see photos in their original colors. The system controls widget refresh timing.")
             }

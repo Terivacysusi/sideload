@@ -45,7 +45,7 @@ struct HabitWidget: Widget {
             HabitPhotoView(entry: entry)
         }
         .configurationDisplayName("Habit photo")
-        .description("Show a Classic or Quad Heatmap preset. Use Edit Widget to pick a different preset for each copy.")
+        .description("Choose Siste 4 måneder, Alle vaner, Classic or Quad Heatmap in Edit Widget → Preset.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
         .contentMarginsDisabled()
         .containerBackgroundRemovable(false)
