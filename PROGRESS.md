@@ -1,3 +1,6 @@
+## Dayframe build 8
+
+Run 10 passed for build 7. Build 8 adds a medium-only day order, isolated animation of the current cell, exact counts and an option to disable animation. Previous layouts retain their rows and columns. Simulator smoke checks include 17 days before completion, after completion and after undo. On the phone, check a medium Quad preset for a single top-left change, test undo, then verify placement after local midnight. Confirm the appearance with Reduce Motion enabled as well.
 ## Dayframe build 5
 
 Physical verification pending. The build 4 app and widget matched after a widget write. The photo did not appear. Build 5 replaces the transfer and rendering paths. Use a nonprivate test photo.

@@ -124,3 +124,66 @@ grid.gridGap = 2.5
 let roundTripGrid = try PropertyListDecoder().decode(Preset.self, from: PropertyListEncoder().encode(grid))
 precondition(roundTripGrid.rows * roundTripGrid.columns == 28 && roundTripGrid.cellGap == 2.5)
 print("Heatmap settings checks passed")
+
+func checkHeatmapDays() throws {
+    // Pre-count presets must retain their original dimensions on import.
+    let oldData = try JSONEncoder().encode(roundTripGrid)
+    var fields = try JSONSerialization.jsonObject(with: oldData) as! [String: Any]
+    fields.removeValue(forKey: "displayDays")
+    let oldJSON = try JSONSerialization.data(withJSONObject: fields)
+    var preset = try JSONDecoder().decode(Preset.self, from: oldJSON)
+    precondition(preset.displayDays == nil && preset.daysShown == 28)
+    precondition(preset.rowLengths == [7, 7, 7, 7])
+
+    let end = date(3, 9)
+    for count in 1...112 {
+        preset.displayDays = count
+        let lengths = preset.rowLengths
+        precondition(preset.daysShown == count && lengths.reduce(0, +) == count)
+        precondition((1...8).contains(lengths.count))
+        precondition(lengths.allSatisfy { (1...14).contains($0) })
+        precondition(lengths.max()! - lengths.min()! <= 1)
+        let keys = preset.dayKeys(ending: end, medium: true, calendar: calendar)
+        precondition(keys.count == count && keys.first == 20260309)
+        let other = preset.dayKeys(ending: end, medium: false, calendar: calendar)
+        precondition(other == Array(keys.reversed()))
+        for (index, key) in keys.enumerated() {
+            let expected = calendar.date(byAdding: .day, value: -index, to: end)!
+            precondition(key == History.key(expected, calendar))
+        }
+    }
+    preset.displayDays = 0
+    precondition(preset.daysShown == 1)
+    preset.displayDays = 113
+    precondition(preset.daysShown == 112)
+    preset.displayDays = 17
+    let encoded = try PropertyListEncoder().encode(preset)
+    let decoded = try PropertyListDecoder().decode(Preset.self, from: encoded)
+    precondition(decoded.daysShown == 17 && decoded.rowLengths == preset.rowLengths)
+    preset.displayDays = nil
+    precondition(preset.rowLengths == [7, 7, 7, 7])
+
+    // At local midnight, DST must never skip or duplicate a day.
+    preset.displayDays = 3
+    for (boundary, expected) in [(date(3, 9), [20260309, 20260308, 20260307]),
+                                 (date(11, 2), [20261102, 20261101, 20261031]),
+                                 (date(1, 1), [20260101, 20251231, 20251230])] {
+        let midnight = calendar.startOfDay(for: boundary)
+        let keys = preset.dayKeys(ending: midnight, medium: true, calendar: calendar)
+        precondition(keys == expected)
+        let before = preset.dayKeys(ending: midnight.addingTimeInterval(-1), medium: true, calendar: calendar)
+        let habit = Habit(name: "Focus")
+        var library = Library(habits: [habit])
+        let yesterday = expected[1]
+        try library.mark(id: habit.id, done: true, day: yesterday, today: yesterday)
+        func lit(_ days: [Int]) -> [Bool] { days.map { library.habits[0].history.days.contains($0) } }
+        precondition(lit(before) == [true, false, false])
+        precondition(lit(keys) == [false, true, false])
+        try library.mark(id: habit.id, done: true, day: expected[0], today: expected[0])
+        precondition(lit(keys) == [true, true, false])
+        try library.mark(id: habit.id, done: false, day: expected[0], today: expected[0])
+        precondition(lit(keys) == [false, true, false])
+    }
+    print("Heatmap count, order, rollover and undo checks passed")
+}
+try checkHeatmapDays()

@@ -12,6 +12,7 @@ extension Color {
 
 // The app and the widget put different actions around the exact same label.
 struct CheckGlyph: View {
+    @Environment(\.accessibilityReduceMotion) private var reduced
     let preset: Preset
     let habit: Habit
     let done: Bool
@@ -19,10 +20,12 @@ struct CheckGlyph: View {
 
     var body: some View {
         let shape = preset.squareButtons ? "square" : "circle"
+        let animate = preset.animationsOn && !reduced
         Image(systemName: done ? "checkmark.\(shape).fill" : shape)
             .font(.system(size: min(CGFloat(preset.buttonSize), target * 0.86), weight: .medium))
             .foregroundStyle(Color(hex: done ? preset.accent : preset.text))
-            .contentTransition(.symbolEffect(.replace))
+            .contentTransition(animate ? .symbolEffect(.replace) : .identity)
+            .animation(animate ? .easeOut(duration: 0.25) : nil, value: done)
             .frame(width: target, height: target)
             .contentShape(Rectangle())
             .accessibilityLabel(Text(done ? "Undo \(habit.name)" : "Complete \(habit.name)"))
@@ -71,6 +74,7 @@ private struct PhotoLayer: View {
 }
 
 struct HabitCanvas<Control: View>: View {
+    @Environment(\.accessibilityReduceMotion) private var reduced
     let preset: Preset
     let habits: [Habit]
     let photo: UIImage?
@@ -96,7 +100,7 @@ struct HabitCanvas<Control: View>: View {
                     } else if preset.style == .classic {
                         classic(selected, box)
                     } else {
-                        quad(selected, box)
+                        quad(selected, box, medium: size.width > size.height * 1.35)
                     }
                 }
                 .frame(width: box.width, height: box.height)
@@ -119,11 +123,14 @@ struct HabitCanvas<Control: View>: View {
 
     private func streak(_ habit: Habit, size: CGFloat) -> some View {
         let count = habit.history.streak(date)
+        let animate = preset.animationsOn && !reduced
         return HStack(spacing: 1) {
             if preset.showFlame {
                 Image(systemName: "flame.fill").foregroundStyle(Color(hex: preset.accent))
             }
-            Text(verbatim: String(count)).monospacedDigit().contentTransition(.numericText())
+            Text(verbatim: String(count)).monospacedDigit()
+                .contentTransition(animate ? .numericText(value: Double(count)) : .identity)
+                .animation(animate ? .easeInOut(duration: 0.28) : nil, value: count)
         }
         .font(.system(size: min(size, CGFloat(preset.textSize)), weight: .semibold, design: .rounded))
         .lineLimit(1).minimumScaleFactor(0.48)
@@ -161,22 +168,25 @@ struct HabitCanvas<Control: View>: View {
     }
 
     // Stable positions make an empty quadrant usable as open image space.
-    private func quad(_ selected: [Habit], _ box: CGSize) -> some View {
+    private func quad(_ selected: [Habit], _ box: CGSize, medium: Bool) -> some View {
         let w = box.width / 2
         let h = box.height / 2
         let pad: CGFloat = w < 100 ? 3 : 6
+        // All four quadrants and the app preview use the same day sequence.
+        let keys = preset.dayKeys(ending: date, medium: medium)
         return ZStack(alignment: .topLeading) {
             Color.clear.frame(width: box.width, height: box.height)
             divider.frame(width: 0.75, height: box.height).offset(x: w - 0.375)
             divider.frame(width: box.width, height: 0.75).offset(y: h - 0.375)
             ForEach(selected.indices, id: \.self) { slot in
-                quadrant(selected[slot], width: max(1, w - pad * 2), height: max(1, h - pad * 2))
+                quadrant(selected[slot], width: max(1, w - pad * 2), height: max(1, h - pad * 2),
+                         keys: keys, medium: medium)
                     .offset(x: CGFloat(slot % 2) * w + pad, y: CGFloat(slot / 2) * h + pad)
             }
         }
     }
 
-    private func quadrant(_ habit: Habit, width: CGFloat, height: CGFloat) -> some View {
+    private func quadrant(_ habit: Habit, width: CGFloat, height: CGFloat, keys: [Int], medium: Bool) -> some View {
         let compact = width < 100
         let head = min(height * 0.45, compact ? 24 : 34)
         let target = min(head, width * 0.32)
@@ -192,57 +202,88 @@ struct HabitCanvas<Control: View>: View {
                 check(habit, target: target)
             }
             .frame(height: head)
-            HeatCells(habit: habit, date: date, preset: preset)
+            HeatCells(habit: habit, keys: keys, medium: medium, preset: preset)
                 .frame(width: width, height: max(1, height - head - gap))
         }
         .frame(width: width, height: height)
     }
 }
 
-// One drawing per state keeps even four 12-week maps small in WidgetKit's view archive.
+// Keep historical days in two paths. Isolate today's cell so its transition never
+// resizes the grid, animates the photo or flashes a different day's completion.
 private struct HeatCells: View {
+    @Environment(\.accessibilityReduceMotion) private var reduced
     let habit: Habit
-    let date: Date
+    let keys: [Int]
+    let medium: Bool
     let preset: Preset
+
+    private struct Grid {
+        var blank = Path()
+        var done = Path()
+        var today = CGRect.zero
+        var radius: CGFloat = 0
+    }
 
     var body: some View {
         GeometryReader { proxy in
-            let paths = cells(in: proxy.size)
+            let grid = cells(in: proxy.size)
+            let current = medium ? keys.first : keys.last
+            let marked = current.map { habit.history.days.contains($0) } ?? false
+            let resting = Color(hex: preset.empty).opacity(preset.emptyOpacity)
+            let accent = Color(hex: preset.accent)
             ZStack(alignment: .topLeading) {
-                paths.blank.fill(Color(hex: preset.empty).opacity(preset.emptyOpacity))
-                paths.done.fill(Color(hex: preset.accent))
+                grid.blank.fill(resting)
+                grid.done.fill(accent)
+                todayCell(grid: grid, marked: marked, resting: resting, accent: accent)
+                    .frame(width: grid.today.width, height: grid.today.height)
+                    .offset(x: grid.today.minX, y: grid.today.minY)
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
         }
         .accessibilityHidden(true)
     }
 
-    private func cells(in size: CGSize) -> (blank: Path, done: Path) {
-        let columns = preset.columns
-        let rows = preset.rows
-        let total = columns * rows
-        // Equal gaps on both axes. The outer edges always reach the quadrant insets.
-        let gutter = min(CGFloat(preset.cellGap), size.width / CGFloat(columns) * 0.42,
-                         size.height / CGFloat(rows) * 0.42)
-        let w = max(0, (size.width - gutter * CGFloat(columns - 1)) / CGFloat(columns))
-        let h = max(0, (size.height - gutter * CGFloat(rows - 1)) / CGFloat(rows))
-        let radius = min(w, h) * (preset.roundCells ? 0.5 : 0.14)
-        let corners = CGSize(width: radius, height: radius)
-        let cal = History.calendar
-        let end = cal.startOfDay(for: date)
-        var blank = Path()
-        var done = Path()
-        // Read along rows. The bottom right always represents today.
-        for i in 0..<total {
-            guard let day = cal.date(byAdding: .day, value: i + 1 - total, to: end) else { continue }
-            let rect = CGRect(x: CGFloat(i % columns) * (w + gutter),
-                              y: CGFloat(i / columns) * (h + gutter), width: w, height: h)
-            if habit.history.days.contains(History.key(day, cal)) {
-                done.addRoundedRect(in: rect, cornerSize: corners)
-            } else {
-                blank.addRoundedRect(in: rect, cornerSize: corners)
+    private func todayCell(grid: Grid, marked: Bool, resting: Color, accent: Color) -> some View {
+        let shape = RoundedRectangle(cornerRadius: grid.radius)
+        let animate = preset.animationsOn && !reduced
+        let reveal = AnyTransition.scale(scale: 0.62).combined(with: .opacity)
+        return ZStack {
+            shape.fill(resting)
+            if marked {
+                shape.fill(accent)
+                    .transition(animate ? reveal : .identity)
             }
         }
-        return (blank, done)
+        .animation(animate ? .easeOut(duration: marked ? 0.30 : 0.20) : nil, value: marked)
+    }
+
+    private func cells(in size: CGSize) -> Grid {
+        let lengths = preset.rowLengths
+        let gutter = min(CGFloat(preset.cellGap), size.width / CGFloat(lengths.max() ?? 1) * 0.42,
+                         size.height / CGFloat(lengths.count) * 0.42)
+        let h = max(0, (size.height - gutter * CGFloat(lengths.count - 1)) / CGFloat(lengths.count))
+        let current = medium ? 0 : keys.count - 1
+        var grid = Grid()
+        var index = 0
+        for (row, columns) in lengths.enumerated() {
+            let w = max(0, (size.width - gutter * CGFloat(columns - 1)) / CGFloat(columns))
+            let radius = min(w, h) * (preset.roundCells ? 0.5 : 0.14)
+            let corners = CGSize(width: radius, height: radius)
+            for column in 0..<columns {
+                let rect = CGRect(x: CGFloat(column) * (w + gutter), y: CGFloat(row) * (h + gutter),
+                                  width: w, height: h)
+                if index == current {
+                    grid.today = rect
+                    grid.radius = radius
+                } else if habit.history.days.contains(keys[index]) {
+                    grid.done.addRoundedRect(in: rect, cornerSize: corners)
+                } else {
+                    grid.blank.addRoundedRect(in: rect, cornerSize: corners)
+                }
+                index += 1
+            }
+        }
+        return grid
     }
 }

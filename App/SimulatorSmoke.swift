@@ -56,13 +56,31 @@ import UIKit
             guard try Store.read() == library else { throw StorageError("Library roundtrip failed") }
             let id = habits[0].id
             let day = History.key(today)
-            for done in [false, true, false] {
+            guard var quad = library.presets.first(where: { $0.style == .quad }),
+                  let sharedImage = UIImage(data: bytes) else {
+                throw StorageError("Missing Quad or shared photo fixture")
+            }
+            quad.displayDays = 17
+            var expected = habits
+            for (stage, done) in [("before", false), ("after", true), ("undo", false)] {
                 try Store.complete(id: id, done: done, day: day)
                 let check = try Store.read()
-                guard check.habits[0].history.days.contains(day) == done else {
-                    throw StorageError("Unexpected habit value")
+                if done { expected[0].history.days.insert(day) }
+                else { expected[0].history.days.remove(day) }
+                guard check.habits == expected else {
+                    throw StorageError("Unexpected history or unrelated habit change at \(stage)")
                 }
+                // Render each settled state with the same reference day and shared image.
+                let view = HabitCanvas(preset: quad, habits: check.habits, photo: sharedImage, date: today) { _, _, glyph in glyph }
+                    .frame(width: 338, height: 158)
+                let renderer = ImageRenderer(content: view)
+                renderer.scale = 3
+                guard let data = renderer.uiImage?.pngData(), data.count > 1500 else {
+                    throw StorageError("Could not render 17-day Quad at \(stage)")
+                }
+                try data.write(to: folder.appendingPathComponent("Quad17-\(stage).png"))
             }
+            log += "Rendered 17-day medium Quad before completion, after completion and after undo. Older history and unrelated habits stayed unchanged.\n"
             let b = try Bridge.resolve()
             if try b.publish(Data(), replacing: UUID(), version: UUID()) { throw StorageError("Stale conditional write succeeded") }
             log += "PASS · simulator Keychain roundtrip, completion, undo and stale write rejection."

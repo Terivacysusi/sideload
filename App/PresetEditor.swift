@@ -340,6 +340,7 @@ struct PresetEditor: View {
     }
 
     @ViewBuilder private var styleOptions: some View {
+        if draft.style == .quad { heatmapOptions }
         Section("Text") {
             colorRow("Text color", $draft.text)
             slider("Size", $draft.textSize, 10...24, 1, "\(Int(draft.textSize)) pt")
@@ -350,6 +351,9 @@ struct PresetEditor: View {
             colorRow("Accent", $draft.accent)
             slider("Size", $draft.buttonSize, 16...36, 1, "\(Int(draft.buttonSize)) pt")
             Toggle("Square buttons", isOn: $draft.squareButtons)
+            Toggle("Animate completion", isOn: Binding(
+                get: { draft.animationsOn }, set: { draft.animateChanges = $0 }
+            ))
         }
         Section("Dividers") {
             colorRow("Line color", $draft.divider)
@@ -364,19 +368,53 @@ struct PresetEditor: View {
                 }
             }
         }
-        if draft.style == .quad {
-            Section("Heatmap") {
-                Stepper("Columns · \(draft.columns)", value: $draft.weeks, in: 3...14)
-                Stepper("Rows · \(draft.rows)", value: Binding(
-                    get: { draft.rows }, set: { draft.gridRows = $0 }
-                ), in: 1...8)
-                LabeledContent("Days shown", value: String(draft.columns * draft.rows))
-                slider("Spacing", Binding(get: { draft.cellGap }, set: { draft.gridGap = $0 }),
-                       0...4, 0.1, String(format: "%.1f pt", draft.cellGap))
-                Toggle("Pill-shaped cells", isOn: $draft.roundCells)
-                colorRow("Empty cells", $draft.empty)
-                slider("Empty cell opacity", $draft.emptyOpacity, 0...1, 0.01, percent(draft.emptyOpacity))
+    }
+
+    private var heatmapOptions: some View {
+        Section {
+            Stepper("Days shown · \(draft.daysShown)", value: Binding<Int>(
+                get: { draft.daysShown }, set: { draft.displayDays = $0 }
+            ), in: 1...112)
+            Slider(value: Binding<Double>(
+                get: { Double(draft.daysShown) }, set: { draft.displayDays = Int($0.rounded()) }
+            ), in: 1...112, step: 1)
+            .accessibilityLabel("Days shown")
+            .accessibilityValue("\(draft.daysShown)")
+            HStack {
+                ForEach([7, 14, 21, 30, 60, 90], id: \.self) { count in
+                    Button {
+                        draft.displayDays = count
+                    } label: {
+                        Text(String(count))
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity, minHeight: 34)
+                            .background(draft.daysShown == count ? Color.teal.opacity(0.18) : Color.clear, in: Capsule())
+                    }.accessibilityLabel("\(count) days")
+                }
             }
+            .buttonStyle(.borderless)
+            DisclosureGroup("Custom grid") {
+                Stepper("Columns · \(draft.columns)", value: Binding<Int>(
+                    get: { draft.columns }, set: { draft.weeks = $0; draft.displayDays = nil }
+                ), in: 3...14)
+                Stepper("Rows · \(draft.rows)", value: Binding(
+                    get: { draft.rows }, set: { draft.gridRows = $0; draft.displayDays = nil }
+                ), in: 1...8)
+                if draft.displayDays != nil {
+                    Button("Use \(draft.columns) × \(draft.rows) grid instead") { draft.displayDays = nil }
+                }
+                Text("Changing rows or columns sets the day count to fit that grid.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            slider("Spacing", Binding(get: { draft.cellGap }, set: { draft.gridGap = $0 }),
+                   0...4, 0.1, String(format: "%.1f pt", draft.cellGap))
+            Toggle("Pill-shaped cells", isOn: $draft.roundCells)
+            colorRow("Empty cells", $draft.empty)
+            slider("Empty cell opacity", $draft.emptyOpacity, 0...1, 0.01, percent(draft.emptyOpacity))
+        } header: {
+            Text("Heatmap")
+        } footer: {
+            Text("The count includes today. On medium widgets, today is at the top left and older days follow to the right. On small and large widgets, today is at the bottom right.")
         }
     }
 

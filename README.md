@@ -19,3 +19,4 @@ Use non-sensitive test data until device validation passes. Anyone with the same
 
 See [architecture](ARCHITECTURE.md), [design](WIDGET_DESIGN.md) and [device verification](PROGRESS.md).
 The simulator check in GitHub Actions uses only synthetic input on a clean device. Its default simulator Keychain tests do not measure Sideloadly sharing. Simulator-checks contains six SwiftUI renders.
+In a Quad preset, choose Style → Heatmap → Days shown for any count from 1 to 112 including today. Custom grid restores direct control over row and column counts. Medium shows today first. The other sizes show it last. Style → Check buttons → Animate completion controls the animation.

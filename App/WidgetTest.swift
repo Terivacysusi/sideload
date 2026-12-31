@@ -188,7 +188,7 @@ struct SetupGuide: View {
             }
             Section("Using Dayframe") {
                 Text("Add another copy to use a different photo or group of habits. Tap any checkmark to undo today's completion.")
-                Text("Your streak stays active today if you completed yesterday. It resets after a missed day. Heatmaps run left to right, ending today at the bottom right. Set rows, columns and spacing in Style.")
+                Text("Your streak stays active today if you completed yesterday. It resets after a missed day. Today is at the top left on medium heatmaps and at the bottom right on small and large ones. Choose how many days to show in Style.")
                 Text("If the old test widget stays visible after updating, remove just that widget and add Habit photo again.")
                 Text("Choose the standard full-color Home Screen appearance to see photos in their original colors. The system controls widget refresh timing.")
             }

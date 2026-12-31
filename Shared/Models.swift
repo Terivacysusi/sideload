@@ -41,10 +41,35 @@ struct Preset: Codable, Identifiable, Equatable {
     var weeks = 6
     var gridRows: Int?
     var gridGap: Double?
+    // Nil preserves the exact grid saved by earlier versions.
+    var displayDays: Int?
+    var animateChanges: Bool?
 
     var columns: Int { min(14, max(3, weeks)) }
     var rows: Int { min(8, max(1, gridRows ?? 3)) }
     var cellGap: Double { min(4, max(0, gridGap ?? 1.4)) }
+    var daysShown: Int { min(112, max(1, displayDays ?? columns * rows)) }
+    var animationsOn: Bool { animateChanges ?? true }
+
+    // Distribute partial weeks between the rows, keeping the whole width in use.
+    var rowLengths: [Int] {
+        guard displayDays != nil else { return Array(repeating: columns, count: rows) }
+        let n = daysShown
+        let target = n.isMultiple(of: 7) ? 7 : columns
+        let ideal = n <= 7 ? 1 : (n + target / 2) / target
+        let count = min(8, max(1, (n + 13) / 14, ideal))
+        return (0..<count).map { n / count + ($0 < n % count ? 1 : 0) }
+    }
+
+    func dayKeys(ending date: Date, medium: Bool, calendar: Calendar = History.calendar) -> [Int] {
+        let today = calendar.startOfDay(for: date)
+        let count = daysShown
+        return (0..<count).map { index in
+            let offset = medium ? -index : index + 1 - count
+            guard let day = calendar.date(byAdding: .day, value: offset, to: today) else { return 0 }
+            return History.key(day, calendar)
+        }
+    }
 
     func selected(_ habits: [Habit]) -> [Habit] {
         habitIDs.compactMap { id in habits.first { $0.id == id && !$0.archived } }
