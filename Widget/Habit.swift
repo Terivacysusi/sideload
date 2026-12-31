@@ -1,5 +1,4 @@
 import AppIntents
-import ImageIO
 import SwiftUI
 import UIKit
 import WidgetKit
@@ -85,57 +84,28 @@ struct HabitProvider: AppIntentTimelineProvider {
         return HabitEntry(date: .now, preset: Preset(name: "Classic", habitIDs: [habit.id]), habits: [habit])
     }
 
-    private func photo(_ data: Data, size: CGSize) -> UIImage? {
-        // Bound the archived image to the widget surface. A small widget should
-        // not need to carry the same pixel count as a large widget.
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let info = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-              let width = info[kCGImagePropertyPixelWidth] as? Int,
-              let height = info[kCGImagePropertyPixelHeight] as? Int,
-              width > 0, height > 0 else { return nil }
-        let budget = max(1, size.width * size.height * 9)
-        let factor = min(1, (budget / (CGFloat(width) * CGFloat(height))).squareRoot())
-        let longest = max(1, Int(CGFloat(max(width, height)) * factor))
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: min(1200, longest)
-        ]
-        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
-            return nil
-        }
-        return UIImage(cgImage: image)
-    }
-
     private func load(_ configuration: ChooseHabitPreset, context: Context) -> HabitEntry {
         let date = Date()
         do {
-            let library = try Store.read()
             let id = configuration.preset?.id ?? WidgetPreset.automatic.id
             let automatic = id == WidgetPreset.automatic.id
-            let selected = automatic ? library.presets.first :
-                library.presets.first(where: { $0.id.uuidString == id })
-            guard let preset = selected else {
+            let home = [WidgetFamily.systemSmall, .systemMedium, .systemLarge].contains(context.family)
+            guard let snapshot = try Store.widgetSnapshot(pinned: automatic ? nil : id, includePhoto: home) else {
                 let message = automatic ? "Open the app to create a preset." : "Choose another preset in Edit Widget."
                 return HabitEntry(date: date, message: message)
             }
-            let habits = preset.selected(library.habits)
-            guard !habits.isEmpty else {
+            guard !snapshot.habits.isEmpty else {
                 return HabitEntry(date: date, message: "Add a habit to this preset in the app.")
             }
 
-            var entry = HabitEntry(date: date, preset: preset, habits: habits)
-            // Accessory widgets never need to fetch or decode private photos.
-            if [WidgetFamily.systemSmall, .systemMedium, .systemLarge].contains(context.family), let id = preset.photoID {
-                do {
-                    let data = try Store.photo(id)
-                    if let image = photo(data, size: context.displaySize) {
-                        entry.photo = image
-                    } else {
-                        entry.photoIssue = "Photo unreadable"
-                    }
-                } catch {
-                    entry.photoIssue = "Photo unavailable (\((error as NSError).code))"
+            var entry = HabitEntry(date: date, preset: snapshot.preset, habits: snapshot.habits)
+            if home, snapshot.preset.photoID != nil {
+                if let data = snapshot.bytes {
+                    let scale = context.environmentVariants.displayScale?.max() ?? 2
+                    entry.photo = WidgetPhoto.prepare(data, preset: snapshot.preset, size: context.displaySize, scale: scale)
+                    if entry.photo == nil { entry.photoIssue = "Photo unreadable · Check photos in Settings" }
+                } else {
+                    entry.photoIssue = "Photo unavailable · Check photos in Settings"
                 }
             }
             return entry

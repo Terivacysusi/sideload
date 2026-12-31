@@ -192,7 +192,7 @@ struct SetupGuide: View {
                 Text("Alle vaner shows up to three selected habits. Tap a plus to check one off. Your streak stays active today if you completed yesterday and resets after a missed day.")
                 Text("Quad shows today at the top left on medium and the bottom right on small and large. Choose how many days to show in Style.")
                 Text("If the old test widget stays visible after updating, remove just that widget and add Habit photo again.")
-                Text("Choose the standard full-color Home Screen appearance to see photos in their original colors. The system controls widget refresh timing.")
+                Text("If a photo looks gray on the Home Screen, use Check and repair photos in Settings. It checks the colors in the medium crop. If the crop has color, compare the widget in the standard Light or Dark Home Screen appearance.")
             }
         }
         .navigationTitle("Add a widget").navigationBarTitleDisplayMode(.inline)
@@ -233,17 +233,29 @@ private struct SettingsPage: View {
         Task {
             notice = await Task.detached {
                 var notes: [String] = []
-                var checked = Set<UUID>()
+                var repaired = Set<UUID>()
                 for p in presets {
-                    guard let id = p.photoID, checked.insert(id).inserted else { continue }
+                    guard let id = p.photoID, !repaired.contains(id) else { continue }
                     do {
                         let bytes = try Store.photo(id)
                         guard UIImage(data: bytes) != nil else { throw StorageError("Image could not be decoded.") }
-                        notes.append("\(p.name) · \(bytes.count / 1000) KB readable")
+                        guard let preview = WidgetPhoto.prepare(bytes, preset: p,
+                                                              size: CGSize(width: 338, height: 158), scale: 2) else {
+                            notes.append("\(p.name) · Saved photo is readable but the widget crop failed.")
+                            continue
+                        }
+                        let status: String
+                        switch ImageTools.containsColor(preview) {
+                        case true?: status = "Color detected in medium crop"
+                        case false?: status = "Medium crop looks gray"
+                        case nil: status = "Medium crop readable"
+                        }
+                        notes.append("\(p.name) · \(status)")
                     } catch {
                         let failure = error.localizedDescription
                         do {
                             try await Originals.repair(id)
+                            repaired.insert(id)
                             notes.append("\(p.name) · Rebuilt from the original")
                         } catch {
                             notes.append("\(p.name) · \(failure) \(error.localizedDescription)")

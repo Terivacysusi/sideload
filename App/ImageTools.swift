@@ -5,6 +5,27 @@ import UIKit
 /// Keep the full source in the app. Only send the bounded, orientation-corrected
 /// derivative to the widget. Framing and effects are reversible preset settings.
 enum ImageTools {
+    // Sample only the processed crop, before text and controls are drawn. A
+    // monochrome source is valid, so this result never triggers a repair.
+    static func containsColor(_ photo: UIImage) -> Bool? {
+        let side = 48
+        let format = CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue
+        guard let image = photo.cgImage, let rgb = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8,
+                                      bytesPerRow: side * 4, space: rgb, bitmapInfo: format),
+              let data = context.data else { return nil }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+        return withExtendedLifetime(context) {
+            let pixels = data.assumingMemoryBound(to: UInt8.self)
+            var colored = 0
+            for i in stride(from: 0, to: side * side * 4, by: 4) {
+                let r = pixels[i], g = pixels[i + 1], b = pixels[i + 2]
+                if max(r, g, b) - min(r, g, b) > 12 { colored += 1 }
+            }
+            return colored >= 6
+        }
+    }
+
     enum ImportError: LocalizedError {
         case unavailable, unsupported
 

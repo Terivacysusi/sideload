@@ -9,3 +9,7 @@ The app and the extension share the same four layouts.
 - Small, medium and large share geometry-based drawing. The in-app preview uses representative dimensions. Pin a saved preset in each widget. Duplicate a preset to vary styling independently.
 - Static, edge-to-edge photo with pan, zoom, brightness and blur. Neutral adjustments by default. Optional shadow. Separate controls for text, accent, divider, background, empty heatmap colors and opacities. No mandatory photo overlay. Animate completion controls the short fill transition for today, the checkmark and streak effects. Reduce Motion disables these custom effects. WidgetKit controls presentation.
 - First habit is the accessory surface and omits photos. Validate both surfaces on the intended phone.
+
+## Medium reference details
+
+Preserve the dark backgrounds and the Norwegian labels for presets without a photo. The four-month design uses a left title icon, a single header divider, short month names, slightly rounded square cells and a white dot for an open day today. The list uses a tray icon, a right-aligned completion total, a left streak column, an inset panel, dashed separators and outlined plus controls. A selected photo replaces the built-in surface including the translucent list panel. Keep the crop static when a habit changes. Sample screenshots in CI contain only synthetic habits and images.

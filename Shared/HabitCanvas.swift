@@ -47,9 +47,10 @@ private struct PhotoLayer: View {
     let image: UIImage
     let preset: Preset
     let size: CGSize
+    let prepared: Bool
 
     @ViewBuilder private var photo: some View {
-        let source = Image(uiImage: image).renderingMode(.original).resizable()
+        let source = Image(uiImage: image.withRenderingMode(.alwaysOriginal)).renderingMode(.original).resizable()
         #if compiler(>=6.0)
         if #available(iOS 18.0, *) {
             source.widgetAccentedRenderingMode(.fullColor)
@@ -62,14 +63,23 @@ private struct PhotoLayer: View {
     }
 
     var body: some View {
-        let scale = max(size.width / max(1, image.size.width), size.height / max(1, image.size.height))
-            * CGFloat(max(1, min(4, preset.zoom)))
-        let w = image.size.width * scale
-        let h = image.size.height * scale
+        if prepared {
+            photo
+                .frame(width: size.width, height: size.height)
+                .contentTransition(.identity)
+                .transaction { $0.animation = nil }
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
+        } else {
+            editorPreview
+        }
+    }
+
+    @ViewBuilder private var editorPreview: some View {
+        let frame = WidgetPhoto.placement(of: image.size, in: size, preset: preset)
         let framed = photo
-            .frame(width: w, height: h)
-            .offset(x: (w - size.width) * CGFloat(preset.panX) / 2,
-                    y: (h - size.height) * CGFloat(preset.panY) / 2)
+            .frame(width: frame.width, height: frame.height)
+            .offset(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2)
             .frame(width: size.width, height: size.height)
             .clipped()
             .accessibilityHidden(true)
@@ -90,6 +100,7 @@ struct HabitCanvas<Control: View>: View {
     let habits: [Habit]
     let photo: UIImage?
     let date: Date
+    var photoPrepared = false
     let control: (Habit, Bool, CheckGlyph) -> Control
 
     var body: some View {
@@ -99,11 +110,12 @@ struct HabitCanvas<Control: View>: View {
             let inset: CGFloat = preset.style.fullWidth ? 0 : (size.width < 230 ? 9 : (size.height > 220 ? 17 : 12))
             let box = CGSize(width: max(1, size.width - inset * 2), height: max(1, size.height - inset * 2))
             ZStack {
-                Color(hex: preset.background)
                 if let photo {
-                    PhotoLayer(image: photo, preset: preset, size: size)
+                    PhotoLayer(image: photo, preset: preset, size: size, prepared: photoPrepared)
                 } else if preset.background == preset.style.background && preset.style.fullWidth {
                     backdrop
+                } else {
+                    Color(hex: preset.background)
                 }
                 Group {
                     if let first = selected.first {

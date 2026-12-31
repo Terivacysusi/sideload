@@ -21,9 +21,11 @@ struct HabitListCanvas<Control: View>: View {
             VStack(spacing: 0) {
                 header(layout, completed: completed, total: visible.count)
                 ZStack(alignment: .topLeading) {
-                    UnevenRoundedRectangle(topLeadingRadius: 8 * layout.scale)
-                        .fill(Color.white.opacity(0.10))
-                        .padding(.leading, layout.gutter)
+                    if preset.photoID == nil {
+                        UnevenRoundedRectangle(topLeadingRadius: 8 * layout.scale)
+                            .fill(Color.white.opacity(0.10))
+                            .padding(.leading, layout.gutter)
+                    }
                     separators(layout)
                     VStack(spacing: 0) {
                         ForEach(visible) { habit in

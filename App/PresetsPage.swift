@@ -130,7 +130,8 @@ private struct PresetTile: View {
                     Image(systemName: "ellipsis.circle").frame(width: 32, height: 40)
                 }.accessibilityLabel("Preset actions")
             }
-            HabitCanvas(preset: preset, habits: model.library.habits, photo: photo, date: model.date) { habit, done, glyph in
+            HabitCanvas(preset: preset, habits: model.library.habits, photo: photo,
+                        date: model.date, photoPrepared: true) { habit, done, glyph in
                 Button { model.toggle(habit, done: done) } label: { glyph }.buttonStyle(.plain)
             }
             .aspectRatio(2.12, contentMode: .fit)
@@ -145,9 +146,13 @@ private struct PresetTile: View {
             failed = false
             guard let id = preset.photoID else { photo = nil; reading = false; return }
             reading = true
-            let bytes = await Task.detached { try? Store.photo(id) }.value
+            let saved = preset
+            let prepared = await Task.detached { () -> UIImage? in
+                guard let bytes = try? Store.photo(id) else { return nil }
+                return WidgetPhoto.prepare(bytes, preset: saved, size: CGSize(width: 338, height: 158), scale: 3)
+            }.value
             guard !Task.isCancelled else { return }
-            photo = bytes.flatMap { UIImage(data: $0) }
+            photo = prepared
             failed = photo == nil
             reading = false
         }

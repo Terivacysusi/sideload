@@ -16,7 +16,8 @@ private struct HabitPhotoView: View {
                             .padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 20)
                             .background(Color.black)
                     }
-                    HabitCanvas(preset: preset, habits: entry.habits, photo: entry.photo, date: entry.date) { habit, done, glyph in
+                    HabitCanvas(preset: preset, habits: entry.habits, photo: entry.photo,
+                                date: entry.date, photoPrepared: true) { habit, done, glyph in
                         Button(intent: SetHabit(habit, done: !done, date: entry.date)) {
                             glyph
                         }

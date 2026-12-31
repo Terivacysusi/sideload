@@ -307,3 +307,26 @@ func checkDesignUpgrade() throws {
     print("Design upgrade, selection order, preservation and deletion checks passed")
 }
 try checkDesignUpgrade()
+
+func checkPhotoReplacement() throws {
+    let initial = try Store.read()
+    let pin = initial.presets[1].id.uuidString
+    let newID = UUID()
+    try Store.savePhoto(bytesA, id: newID)
+    Bridge.beforePhotoFetch = {
+        try Store.update { $0.presets[1].photoID = newID }
+        Store.removePhoto(b)
+    }
+    let accessory = try Store.widgetSnapshot(pinned: pin, includePhoto: false)
+    precondition(accessory?.bytes == nil && Bridge.beforePhotoFetch != nil)
+    let refreshed = try Store.widgetSnapshot(pinned: pin, includePhoto: true)
+    precondition(refreshed?.bytes == bytesA && refreshed?.preset.photoID == newID)
+    Bridge.beforePhotoFetch = {
+        try Store.update { $0.presets.remove(at: 1) }
+    }
+    let deleted = try Store.widgetSnapshot(pinned: pin, includePhoto: true)
+    precondition(deleted == nil)
+    Store.removePhoto(newID)
+    print("Photo replacement, deleted pin and accessory isolation checks passed")
+}
+try checkPhotoReplacement()

@@ -113,6 +113,7 @@ import UIKit
                 try data.write(to: folder.appendingPathComponent("Quad17-\(stage).png"))
             }
             log += "Rendered 17-day medium Quad before completion, after completion and after undo. Older history and unrelated habits stayed unchanged.\n"
+            log += try await PhotoSmoke.run(folder: folder)
             let b = try Bridge.resolve()
             if try b.publish(Data(), replacing: UUID(), version: UUID()) { throw StorageError("Stale conditional write succeeded") }
             log += "PASS · simulator Keychain roundtrip, completion, undo and stale write rejection."

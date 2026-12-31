@@ -125,6 +125,39 @@ enum Store {
 
     static func read() throws -> Library { try load(Bridge.resolve()).0 }
 
+    struct WidgetSnapshot {
+        let preset: Preset
+        let habits: [Habit]
+        let bytes: Data?
+    }
+
+    // A replacement publishes the new preset before retiring the old photo's
+    // chunks. If those disappear mid-read, retry against the current preset.
+    // A deleted pin must never borrow another preset's picture.
+    static func widgetSnapshot(pinned: String?, includePhoto: Bool) throws -> WidgetSnapshot? {
+        func selected(_ library: Library) -> Preset? {
+            guard let pinned else { return library.presets.first }
+            return library.presets.first { $0.id.uuidString == pinned }
+        }
+        var library = try read()
+        guard var preset = selected(library) else { return nil }
+        var bytes: Data?
+        if includePhoto, let id = preset.photoID, !preset.selected(library.habits).isEmpty {
+            bytes = try? photo(id)
+            let current = try read()
+            guard let updated = selected(current) else { return nil }
+            if updated.photoID != id || bytes == nil {
+                bytes = nil
+                if let newID = updated.photoID, !updated.selected(current.habits).isEmpty {
+                    bytes = try? photo(newID)
+                }
+            }
+            library = current
+            preset = updated
+        }
+        return WidgetSnapshot(preset: preset, habits: preset.selected(library.habits), bytes: bytes)
+    }
+
     @discardableResult
     static func update(_ edit: (inout Library) throws -> Void) throws -> Library {
         let b = try Bridge.resolve()

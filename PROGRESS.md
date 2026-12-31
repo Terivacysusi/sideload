@@ -1,3 +1,9 @@
+## Dayframe build 12
+
+Build 11 passed run 15. The 28-day medium Quad had matching gaps to within a pixel and completion lit its first square. Calendar, list and Quad simulator renders returned to their original pixels after undo.
+
+A photo can appear gray on the phone. The cause is unconfirmed. Build 12 adds RGB checks through import, storage, crop and SwiftUI rendering plus a simulated replacement during a read. For device verification, compare the saved medium preview, Settings → Check and repair photos and the same pinned widget before and after completion. Compare regular and tinted appearances. Record whether the image loses color, vanishes, or the entire widget turns gray. Confirm crop, offline access and replacement without sharing private pictures.
+
 ## Dayframe build 9
 
 Medium has a separate 28-day maximum and a default of four rows with seven days each. Test the first cell and change the slider while previewing Medium. Existing small and large settings are unchanged.

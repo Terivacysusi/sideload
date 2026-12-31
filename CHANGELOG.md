@@ -9,3 +9,4 @@
 - Build 9 shows four weeks by default on medium widgets. Both the exact slider and the custom grid respect a 28-day limit there.
 - Build 10 draws square indicators in every heatmap, keeps the 28-day medium layout and removes the pill option. The check button shape remains independent.
 - Build 11 adds Siste 4 måneder and Alle vaner. Quad uses matching horizontal and vertical gaps, with two rows of fourteen days on medium.
+- Build 12 prepares the visible photo in RGB, rechecks replacements during widget reloads and adds a medium-crop color check in Settings.

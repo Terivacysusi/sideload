@@ -9,12 +9,20 @@ struct Bridge {
 
     static var items: [String: Item] = [:]
     static var beforePublish: (() throws -> Void)?
+    static var beforePhotoFetch: (() throws -> Void)?
     static var failNextInsertAt: String?
     var prefix = ""
     var legacy: Bridge { Bridge(prefix: "legacy.") }
 
     static func resolve() throws -> Bridge { Bridge() }
-    func fetch(_ account: String) throws -> Data? { Self.items[prefix + account]?.data }
+    func fetch(_ account: String) throws -> Data? {
+        if account.hasPrefix("image.") {
+            let hook = Self.beforePhotoFetch
+            Self.beforePhotoFetch = nil
+            try hook?()
+        }
+        return Self.items[prefix + account]?.data
+    }
 
     func insert(_ data: Data, account: String, label: String? = nil) throws -> Bool {
         let key = prefix + account
