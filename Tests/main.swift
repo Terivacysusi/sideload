@@ -114,3 +114,13 @@ precondition(Bridge.items.keys.allSatisfy { !$0.hasPrefix(keyA) })
 let kept = try Store.photo(b)
 precondition(kept == bytesB)
 print("Photo storage and preset independence checks passed")
+let v6 = try JSONEncoder().encode(Preset(name: "Previous layout", style: .quad))
+let migrated = try JSONDecoder().decode(Preset.self, from: v6)
+precondition(migrated.columns == 6 && migrated.rows == 3)
+var grid = migrated
+grid.weeks = 7
+grid.gridRows = 4
+grid.gridGap = 2.5
+let roundTripGrid = try PropertyListDecoder().decode(Preset.self, from: PropertyListEncoder().encode(grid))
+precondition(roundTripGrid.rows * roundTripGrid.columns == 28 && roundTripGrid.cellGap == 2.5)
+print("Heatmap settings checks passed")

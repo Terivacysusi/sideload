@@ -366,8 +366,14 @@ struct PresetEditor: View {
         }
         if draft.style == .quad {
             Section("Heatmap") {
-                Stepper("Weeks shown · \(draft.weeks)", value: $draft.weeks, in: 3...12)
-                Toggle("Round cells", isOn: $draft.roundCells)
+                Stepper("Columns · \(draft.columns)", value: $draft.weeks, in: 3...14)
+                Stepper("Rows · \(draft.rows)", value: Binding(
+                    get: { draft.rows }, set: { draft.gridRows = $0 }
+                ), in: 1...8)
+                LabeledContent("Days shown", value: String(draft.columns * draft.rows))
+                slider("Spacing", Binding(get: { draft.cellGap }, set: { draft.gridGap = $0 }),
+                       0...4, 0.1, String(format: "%.1f pt", draft.cellGap))
+                Toggle("Pill-shaped cells", isOn: $draft.roundCells)
                 colorRow("Empty cells", $draft.empty)
                 slider("Empty cell opacity", $draft.emptyOpacity, 0...1, 0.01, percent(draft.emptyOpacity))
             }

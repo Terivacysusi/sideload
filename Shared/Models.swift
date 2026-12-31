@@ -37,7 +37,14 @@ struct Preset: Codable, Identifiable, Equatable {
     var shadow = false
     var squareButtons = false
     var roundCells = false
+    // Preserve the original coding key so existing presets stay readable.
     var weeks = 6
+    var gridRows: Int?
+    var gridGap: Double?
+
+    var columns: Int { min(14, max(3, weeks)) }
+    var rows: Int { min(8, max(1, gridRows ?? 3)) }
+    var cellGap: Double { min(4, max(0, gridGap ?? 1.4)) }
 
     func selected(_ habits: [Habit]) -> [Habit] {
         habitIDs.compactMap { id in habits.first { $0.id == id && !$0.archived } }

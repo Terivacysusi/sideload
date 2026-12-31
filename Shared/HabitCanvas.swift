@@ -178,24 +178,22 @@ struct HabitCanvas<Control: View>: View {
 
     private func quadrant(_ habit: Habit, width: CGFloat, height: CGFloat) -> some View {
         let compact = width < 100
-        let head = min(height * 0.33, CGFloat(preset.textSize) * 1.4, compact ? 16 : 27)
-        let lower = max(1, height - head - 2)
-        let target = min(width * 0.40, lower, 44)
-        return VStack(spacing: 2) {
-            HStack(spacing: 2) {
-                name(habit, size: head * 0.78)
+        let head = min(height * 0.45, compact ? 24 : 34)
+        let target = min(head, width * 0.32)
+        let gap = min(4, height * 0.045)
+        return VStack(spacing: gap) {
+            HStack(spacing: compact ? 1 : 5) {
+                name(habit, size: min(head * 0.67, compact ? 11 : 18))
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if preset.showStreak {
-                    streak(habit, size: min(head * 0.68, compact ? 10 : 14))
-                        .frame(maxWidth: width * 0.34, alignment: .trailing)
+                    streak(habit, size: min(head * 0.56, compact ? 9 : 14))
+                        .frame(maxWidth: width * (compact ? 0.26 : 0.25), alignment: .trailing)
                 }
-            }
-            .frame(height: head)
-            HStack(spacing: compact ? 1 : 4) {
-                HeatCells(habit: habit, date: date, preset: preset)
                 check(habit, target: target)
             }
-            .frame(height: lower)
+            .frame(height: head)
+            HeatCells(habit: habit, date: date, preset: preset)
+                .frame(width: width, height: max(1, height - head - gap))
         }
         .frame(width: width, height: height)
     }
@@ -220,21 +218,25 @@ private struct HeatCells: View {
     }
 
     private func cells(in size: CGSize) -> (blank: Path, done: Path) {
-        let columns = min(12, max(3, preset.weeks))
-        let step = min(size.width / CGFloat(columns), size.height / 7)
-        let side = max(0, step * 0.81)
-        let radius = side * (preset.roundCells ? 0.5 : 0.20)
+        let columns = preset.columns
+        let rows = preset.rows
+        let total = columns * rows
+        // Equal gaps on both axes. The outer edges always reach the quadrant insets.
+        let gutter = min(CGFloat(preset.cellGap), size.width / CGFloat(columns) * 0.42,
+                         size.height / CGFloat(rows) * 0.42)
+        let w = max(0, (size.width - gutter * CGFloat(columns - 1)) / CGFloat(columns))
+        let h = max(0, (size.height - gutter * CGFloat(rows - 1)) / CGFloat(rows))
+        let radius = min(w, h) * (preset.roundCells ? 0.5 : 0.14)
         let corners = CGSize(width: radius, height: radius)
-        let yInset = (size.height - 7 * step) / 2
         let cal = History.calendar
         let end = cal.startOfDay(for: date)
         var blank = Path()
         var done = Path()
-        // Read down columns then across. The last cell always means today.
-        for i in 0..<(columns * 7) {
-            guard let day = cal.date(byAdding: .day, value: i + 1 - columns * 7, to: end) else { continue }
-            let rect = CGRect(x: CGFloat(i / 7) * step, y: yInset + CGFloat(i % 7) * step,
-                              width: side, height: side)
+        // Read along rows. The bottom right always represents today.
+        for i in 0..<total {
+            guard let day = cal.date(byAdding: .day, value: i + 1 - total, to: end) else { continue }
+            let rect = CGRect(x: CGFloat(i % columns) * (w + gutter),
+                              y: CGFloat(i / columns) * (h + gutter), width: w, height: h)
             if habit.history.days.contains(History.key(day, cal)) {
                 done.addRoundedRect(in: rect, cornerSize: corners)
             } else {

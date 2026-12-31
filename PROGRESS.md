@@ -27,3 +27,4 @@ Baseline f9ddd61 compiled and installed per the tester. Static widget visible. V
 
 If a re-signed IPA is available, run python Tools/check_groups.py path-to-file.ipa locally. Compare both XML group lists with the requested group. This reads thin 64-bit binaries and does not verify signatures or provisioning. Never upload signed IPAs or profiles.
 Build 5 passed run 8 on macOS including CLI tests, iOS compilation and extension packaging. Build 6 adds simulator-only tests of real Keychain calls in the app default group and synthetic layout renders. Actual Sideloadly app-to-extension sharing and WidgetKit behavior require the phone.
+Run 9 built and packaged build 6. Six synthetic SwiftUI renders, simulator Keychain data and JPEG tests passed. User screenshot confirms Quad Heatmap on the phone with one-day streak. Build 7 spreads the cells evenly across the full quadrant from the supplied sketch. Photo assignment and both widget styles still require physical checks.

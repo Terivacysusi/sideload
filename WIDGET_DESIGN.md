@@ -3,7 +3,7 @@
 The prior visual references are unavailable. These implementations are provisional.
 
 - Classic has a left streak and optional flame, centered name and a trailing interactive control. The nominal streak width defaults to 18% and adjusts from 10% to 30%. Small widths use minimums for legibility.
-- Quad Heatmap keeps a stable two-by-two grid. Empty slots stay open. A column covers seven local days, oldest at top left and today at bottom right. Three to twelve columns. Each habit has its own completion control.
+- Quad Heatmap keeps a stable two-by-two grid. Empty slots stay open. Day cells stretch across each quadrant, with the control in the header. The default is six columns and three rows. Set three to fourteen columns and one to eight rows. Days run left to right, oldest at top left and today at bottom right. Each habit has its own completion control.
 - Small, medium and large share geometry-based drawing. The in-app preview uses representative dimensions. Pin a saved preset in each widget. Duplicate a preset to vary styling independently.
 - Static, edge-to-edge photo with pan, zoom, brightness and blur. Neutral adjustments by default. Optional shadow. Separate controls for text, accent, divider, background, empty heatmap colors and opacities. No mandatory photo overlay. Numeric and symbol transitions are subject to WidgetKit.
 - First habit is the accessory surface and omits photos. Validate both surfaces on the intended phone.
