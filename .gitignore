@@ -1,0 +1,8 @@
+Tools/__pycache__/
+App/Assets.xcassets/AppIcon.appiconset/Icon.png
+*.ipa
+*.mobileprovision
+*.p12
+build/
+Payload/
+WidgetTest.xcodeproj/

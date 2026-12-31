@@ -1,0 +1,246 @@
+import SwiftUI
+import UIKit
+import WidgetKit
+
+extension Color {
+    init(hex: String) {
+        let rgb = UInt64(hex.trimmingCharacters(in: CharacterSet(charactersIn: "#")), radix: 16) ?? 0
+        self.init(.sRGB, red: Double((rgb >> 16) & 255) / 255,
+                  green: Double((rgb >> 8) & 255) / 255, blue: Double(rgb & 255) / 255)
+    }
+}
+
+// The app and the widget put different actions around the exact same label.
+struct CheckGlyph: View {
+    let preset: Preset
+    let habit: Habit
+    let done: Bool
+    let target: CGFloat
+
+    var body: some View {
+        let shape = preset.squareButtons ? "square" : "circle"
+        Image(systemName: done ? "checkmark.\(shape).fill" : shape)
+            .font(.system(size: min(CGFloat(preset.buttonSize), target * 0.86), weight: .medium))
+            .foregroundStyle(Color(hex: done ? preset.accent : preset.text))
+            .contentTransition(.symbolEffect(.replace))
+            .frame(width: target, height: target)
+            .contentShape(Rectangle())
+            .accessibilityLabel(Text(done ? "Undo \(habit.name)" : "Complete \(habit.name)"))
+    }
+}
+
+private struct PhotoLayer: View {
+    let image: UIImage
+    let preset: Preset
+    let size: CGSize
+
+    @ViewBuilder private var photo: some View {
+        let source = Image(uiImage: image).renderingMode(.original).resizable()
+        #if compiler(>=6.0)
+        if #available(iOS 18.0, *) {
+            source.widgetAccentedRenderingMode(.fullColor)
+        } else {
+            source
+        }
+        #else
+        source
+        #endif
+    }
+
+    var body: some View {
+        let scale = max(size.width / max(1, image.size.width), size.height / max(1, image.size.height))
+            * CGFloat(max(1, min(4, preset.zoom)))
+        let w = image.size.width * scale
+        let h = image.size.height * scale
+        let framed = photo
+            .frame(width: w, height: h)
+            .offset(x: (w - size.width) * CGFloat(preset.panX) / 2,
+                    y: (h - size.height) * CGFloat(preset.panY) / 2)
+            .frame(width: size.width, height: size.height)
+            .clipped()
+            .accessibilityHidden(true)
+            .allowsHitTesting(false)
+        if preset.blur > 0 {
+            framed.brightness(preset.brightness).blur(radius: CGFloat(preset.blur), opaque: true)
+        } else if preset.brightness != 0 {
+            framed.brightness(preset.brightness)
+        } else {
+            framed
+        }
+    }
+}
+
+struct HabitCanvas<Control: View>: View {
+    let preset: Preset
+    let habits: [Habit]
+    let photo: UIImage?
+    let date: Date
+    let control: (Habit, Bool, CheckGlyph) -> Control
+
+    var body: some View {
+        let selected = Array(preset.selected(habits).prefix(4))
+        GeometryReader { proxy in
+            let size = proxy.size
+            let inset: CGFloat = size.width < 230 ? 9 : (size.height > 220 ? 17 : 12)
+            let box = CGSize(width: max(1, size.width - inset * 2), height: max(1, size.height - inset * 2))
+            ZStack {
+                Color(hex: preset.background)
+                if let photo {
+                    PhotoLayer(image: photo, preset: preset, size: size)
+                }
+                Group {
+                    if selected.isEmpty {
+                        Text("Choose habits in the app")
+                            .font(.system(size: 15, weight: .semibold))
+                            .multilineTextAlignment(.center)
+                    } else if preset.style == .classic {
+                        classic(selected, box)
+                    } else {
+                        quad(selected, box)
+                    }
+                }
+                .frame(width: box.width, height: box.height)
+                .foregroundStyle(Color(hex: preset.text))
+                .shadow(color: preset.shadow ? .black.opacity(0.8) : .clear, radius: 2, y: 1)
+            }
+            .frame(width: size.width, height: size.height)
+            .clipped()
+        }
+    }
+
+    private var divider: Color { Color(hex: preset.divider).opacity(preset.dividerOpacity) }
+
+    private func name(_ habit: Habit, size: CGFloat) -> some View {
+        Text(verbatim: habit.name)
+            .font(.system(size: min(size, CGFloat(preset.textSize)),
+                          weight: preset.bold ? .bold : .medium, design: .rounded))
+            .lineLimit(1).minimumScaleFactor(0.65).allowsTightening(true)
+    }
+
+    private func streak(_ habit: Habit, size: CGFloat) -> some View {
+        let count = habit.history.streak(date)
+        return HStack(spacing: 1) {
+            if preset.showFlame {
+                Image(systemName: "flame.fill").foregroundStyle(Color(hex: preset.accent))
+            }
+            Text(verbatim: String(count)).monospacedDigit().contentTransition(.numericText())
+        }
+        .font(.system(size: min(size, CGFloat(preset.textSize)), weight: .semibold, design: .rounded))
+        .lineLimit(1).minimumScaleFactor(0.48)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("\(count) day streak"))
+    }
+
+    private func check(_ habit: Habit, target: CGFloat) -> some View {
+        let done = habit.history.days.contains(History.key(date))
+        let glyph = CheckGlyph(preset: preset, habit: habit, done: done, target: target)
+        return control(habit, done, glyph)
+    }
+
+    private func classic(_ selected: [Habit], _ box: CGSize) -> some View {
+        let row = box.height / CGFloat(max(1, selected.count))
+        let tap = max(1, min(row, 44, box.width * 0.27))
+        let left = max(box.width < 210 ? 27 : 30, box.width * CGFloat(preset.streakWidth))
+        return VStack(spacing: 0) {
+            ForEach(selected) { habit in
+                HStack(spacing: 3) {
+                    if preset.showStreak {
+                        streak(habit, size: min(row * 0.47, left * 0.43))
+                            .frame(width: left, alignment: .leading)
+                    }
+                    name(habit, size: row * 0.58)
+                        .frame(maxWidth: .infinity)
+                    check(habit, target: tap)
+                }
+                .frame(width: box.width, height: row)
+                .overlay(alignment: .bottom) {
+                    if habit.id != selected.last?.id { divider.frame(height: 0.75) }
+                }
+            }
+        }
+    }
+
+    // Stable positions make an empty quadrant usable as open image space.
+    private func quad(_ selected: [Habit], _ box: CGSize) -> some View {
+        let w = box.width / 2
+        let h = box.height / 2
+        let pad: CGFloat = w < 100 ? 3 : 6
+        return ZStack(alignment: .topLeading) {
+            Color.clear.frame(width: box.width, height: box.height)
+            divider.frame(width: 0.75, height: box.height).offset(x: w - 0.375)
+            divider.frame(width: box.width, height: 0.75).offset(y: h - 0.375)
+            ForEach(selected.indices, id: \.self) { slot in
+                quadrant(selected[slot], width: max(1, w - pad * 2), height: max(1, h - pad * 2))
+                    .offset(x: CGFloat(slot % 2) * w + pad, y: CGFloat(slot / 2) * h + pad)
+            }
+        }
+    }
+
+    private func quadrant(_ habit: Habit, width: CGFloat, height: CGFloat) -> some View {
+        let compact = width < 100
+        let head = min(height * 0.33, CGFloat(preset.textSize) * 1.4, compact ? 16 : 27)
+        let lower = max(1, height - head - 2)
+        let target = min(width * 0.40, lower, 44)
+        return VStack(spacing: 2) {
+            HStack(spacing: 2) {
+                name(habit, size: head * 0.78)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if preset.showStreak {
+                    streak(habit, size: min(head * 0.68, compact ? 10 : 14))
+                        .frame(maxWidth: width * 0.34, alignment: .trailing)
+                }
+            }
+            .frame(height: head)
+            HStack(spacing: compact ? 1 : 4) {
+                HeatCells(habit: habit, date: date, preset: preset)
+                check(habit, target: target)
+            }
+            .frame(height: lower)
+        }
+        .frame(width: width, height: height)
+    }
+}
+
+// One drawing per state keeps even four 12-week maps small in WidgetKit's view archive.
+private struct HeatCells: View {
+    let habit: Habit
+    let date: Date
+    let preset: Preset
+
+    var body: some View {
+        GeometryReader { proxy in
+            let paths = cells(in: proxy.size)
+            ZStack(alignment: .topLeading) {
+                paths.blank.fill(Color(hex: preset.empty).opacity(preset.emptyOpacity))
+                paths.done.fill(Color(hex: preset.accent))
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func cells(in size: CGSize) -> (blank: Path, done: Path) {
+        let columns = min(12, max(3, preset.weeks))
+        let step = min(size.width / CGFloat(columns), size.height / 7)
+        let side = max(0, step * 0.81)
+        let radius = side * (preset.roundCells ? 0.5 : 0.20)
+        let corners = CGSize(width: radius, height: radius)
+        let yInset = (size.height - 7 * step) / 2
+        let cal = History.calendar
+        let end = cal.startOfDay(for: date)
+        var blank = Path()
+        var done = Path()
+        // Read down columns then across. The last cell always means today.
+        for i in 0..<(columns * 7) {
+            guard let day = cal.date(byAdding: .day, value: i + 1 - columns * 7, to: end) else { continue }
+            let rect = CGRect(x: CGFloat(i / 7) * step, y: yInset + CGFloat(i % 7) * step,
+                              width: side, height: side)
+            if habit.history.days.contains(History.key(day, cal)) {
+                done.addRoundedRect(in: rect, cornerSize: corners)
+            } else {
+                blank.addRoundedRect(in: rect, cornerSize: corners)
+            }
+        }
+        return (blank, done)
+    }
+}

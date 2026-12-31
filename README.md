@@ -1,5 +1,20 @@
-# WidgetTest V2
+# Dayframe
 
-Native iOS 17+ technical validation. Push main or run Build WidgetTest IPA manually. GitHub Actions uses XcodeGen and an unsigned Release build, checks the embedded extension and uploads WidgetTest-IPA. GroupProbe-IPA is a separate ad hoc test input for Sideloadly. Neither artifact is provisioned for direct installation. Codemagic remains an unsigned fallback.
+Native iOS 17+ image-first habit tracker, built from the WidgetTest targets. Keep both targets enabled. The Home Screen kind is still CounterTest. Widget registration may require removing the old test widget and adding **Dayframe → Habit photo** after installation. Keep the app installed during an update.
 
-Follow [device checks](PROGRESS.md) and review [storage assumptions](ARCHITECTURE.md). Build 4 tests a shared Keychain identifier for a fresh test habit and a separate optional JPEG thumbnail. Send test from the app, verify the App revision on the widget, then complete there and reopen the app. Clear test photo after testing. Build 3 checks both signed XML entitlement lists locally and tries a unique shared renamed group. It reuses the original CounterTest kind for Habit V2 and keeps Static test. Existing counters should display the habit after refresh. The counter value is left untouched. Both gallery entries carry a build label. The final Classic and Quad designs await device validation and reference recovery.
+## Use
+
+1. Open Dayframe. Rename Daily habit or add habits in Habits. The first launch preserves any readable Build 4 Keychain history. Earlier private files stay untouched.
+2. Open Widgets, tap the sliders, select up to four habits and choose Classic or Quad Heatmap. Use Photo to choose, pinch, pan, adjust, replace or remove. Use Style for colors, text, dividers, buttons and streaks. Tap Save.
+3. Add Habit photo. Touch and hold each installed widget and choose Edit Widget → Preset. Automatic follows the first preset in Widgets. A named preset stays pinned. To keep separate backgrounds, duplicate a preset, name it and replace the photo.
+4. Tap the circle to complete, tap the check to undo. All presets referencing that habit share its history. WidgetKit controls timing. Settings offers Refresh all widgets, Check shared photos and JSON backup.
+
+## Build
+
+GitHub Actions **Build WidgetTest IPA** runs on push to main or manual dispatch. The macOS runner executes the Swift tests, renders the icon, generates the Xcode project, builds for iPhone without signing, verifies the embedded extension and uploads WidgetTest-IPA. GroupProbe-IPA is the separate ad hoc input used with Sideloadly in device tests. Both need re-signing. Codemagic remains an unsigned fallback. To build locally on macOS with XcodeGen, run `swift Tools/Icon.swift`, `xcodegen generate`, then open WidgetTest.xcodeproj.
+
+## Privacy and continuity
+
+Use non-sensitive test data until device validation passes. Anyone with the same Keychain access group can potentially read the library and widget images. Avoid signing untrusted apps into that group. Export a private backup before changing your signing account, removing the app or re-signing. The JSON includes readable habit history and widget-size images, not full-size photos. Import adds new copies. No network service or Apple credentials are part of this repository.
+
+See [architecture](ARCHITECTURE.md), [design](WIDGET_DESIGN.md) and [device verification](PROGRESS.md).

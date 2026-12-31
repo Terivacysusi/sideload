@@ -1,67 +1,116 @@
-import WidgetKit
-import SwiftUI
 import AppIntents
+import SwiftUI
+import WidgetKit
 
-struct TestEntry: TimelineEntry {
-    let date: Date
-    let count: Int
-}
-struct Provider: TimelineProvider {
-    func placeholder(in context: Context) -> TestEntry { TestEntry(date: .now, count: 0) }
-    func getSnapshot(in context: Context, completion: @escaping (TestEntry) -> Void) { completion(entry()) }
-    func getTimeline(in context: Context, completion: @escaping (Timeline<TestEntry>) -> Void) {
-        completion(Timeline(entries: [entry()], policy: .never))
-    }
-    private func entry() -> TestEntry { TestEntry(date: .now, count: UserDefaults.standard.integer(forKey: "count")) }
-}
-struct IncrementIntent: AppIntent {
-    static var title: LocalizedStringResource = "Increment counter"
-    func perform() async throws -> some IntentResult {
-        let defaults = UserDefaults.standard
-        defaults.set(defaults.integer(forKey: "count") + 1, forKey: "count")
-        WidgetCenter.shared.reloadTimelines(ofKind: "CounterTest")
-        return .result()
-    }
-}
-struct StaticView: View {
-    @Environment(\.widgetFamily) var family
+private struct HabitPhotoView: View {
+    let entry: HabitEntry
+
     var body: some View {
         Group {
-            if family == .accessoryCircular {
-                Image(systemName: "checkmark.circle").font(.title)
-            } else if family == .accessoryInline {
-                Label("Widget OK", systemImage: "checkmark")
-            } else {
-                VStack(alignment: .leading) {
-                    Image(systemName: "checkmark.seal").font(.title)
-                    Text("WidgetTest").font(.headline)
-                    Text("Static - build 4").font(.caption)
+            if let preset = entry.preset {
+                VStack(spacing: 0) {
+                    if let issue = entry.photoIssue {
+                        Label(issue, systemImage: "photo.badge.exclamationmark")
+                            .font(.caption2.bold()).foregroundStyle(.white)
+                            .lineLimit(1).minimumScaleFactor(0.6)
+                            .padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 20)
+                            .background(Color.black)
+                    }
+                    HabitCanvas(preset: preset, habits: entry.habits, photo: entry.photo, date: entry.date) { habit, done, glyph in
+                        Button(intent: SetHabit(habit, done: !done, date: entry.date)) {
+                            glyph
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text("\(done ? "Undo" : "Complete") \(habit.name)"))
+                    }
                 }
+            } else {
+                VStack(spacing: 6) {
+                    Image(systemName: "checkmark.circle").font(.title2)
+                    Text(entry.message ?? "Open the app.")
+                        .font(.subheadline.weight(.medium)).multilineTextAlignment(.center)
+                }
+                .foregroundStyle(.white).padding()
             }
-        }.containerBackground(for: .widget) { Color.clear }
+        }
+        // The photo is content, not a removable system background.
+        .containerBackground(for: .widget) { Color(red: 0.09, green: 0.21, blue: 0.20) }
     }
 }
-struct StaticTest: Widget {
+
+struct HabitWidget: Widget {
+    // Keep the existing Home Screen identity across sideloaded updates.
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "StaticTest", provider: Provider()) { _ in StaticView() }
-            .configurationDisplayName("Static test - build 4")
-            .description("Tests Home Screen and Lock Screen widgets.")
-            .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+        AppIntentConfiguration(kind: "CounterTest", intent: ChooseHabitPreset.self, provider: HabitProvider()) { entry in
+            HabitPhotoView(entry: entry)
+        }
+        .configurationDisplayName("Habit photo")
+        .description("Show a Classic or Quad Heatmap preset. Use Edit Widget to pick a different preset for each copy.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .contentMarginsDisabled()
+        .containerBackgroundRemovable(false)
     }
 }
-struct CounterTest: Widget {
+
+private struct AccessoryHabitView: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: HabitEntry
+
+    @ViewBuilder var body: some View {
+        Group {
+            if let habit = entry.habits.first {
+                let done = habit.history.days.contains(History.key(entry.date))
+                let streak = habit.history.streak(entry.date)
+                let symbol = done ? "checkmark.circle.fill" : "circle"
+                if family == .accessoryInline {
+                    Label("\(habit.name) · \(streak)", systemImage: symbol)
+                } else {
+                    Button(intent: SetHabit(habit, done: !done, date: entry.date)) {
+                        if family == .accessoryCircular {
+                            ZStack {
+                                AccessoryWidgetBackground()
+                                VStack(spacing: 0) {
+                                    Image(systemName: symbol).font(.headline)
+                                    Text("\(streak)").font(.caption.bold())
+                                }
+                            }
+                        } else {
+                            HStack {
+                                Image(systemName: symbol).font(.title2)
+                                VStack(alignment: .leading) {
+                                    Text(habit.name).font(.headline).lineLimit(1)
+                                    Text("Streak · \(streak)").font(.caption)
+                                }
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("\(done ? "Undo" : "Complete") \(habit.name), streak \(streak)"))
+                }
+            } else {
+                Text("Open app").font(.caption)
+            }
+        }
+        .privacySensitive()
+        .containerBackground(for: .widget) { Color.clear }
+    }
+}
+
+struct FirstHabitWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "CounterTest", provider: Provider()) { entry in
-            VStack {
-                Text("Counter test").font(.headline)
-                Text("\(entry.count)").font(.largeTitle.bold())
-                Button(intent: IncrementIntent()) { Label("Add 1", systemImage: "plus") }
-            }.containerBackground(for: .widget) { Color.clear }
-        }.configurationDisplayName("Interactive test")
-            .description("Tap Add 1 to test App Intents.")
-            .supportedFamilies([.systemSmall, .systemMedium])
+        AppIntentConfiguration(kind: "StaticTest", intent: ChooseHabitPreset.self, provider: HabitProvider()) { entry in
+            AccessoryHabitView(entry: entry)
+        }
+        .configurationDisplayName("First habit")
+        .description("Track the first active habit of a saved preset.")
+        .supportedFamilies([.accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
-@main struct TestBundle: WidgetBundle {
-    var body: some Widget { HabitWidget(); StaticTest() }
+
+@main
+struct HabitWidgets: WidgetBundle {
+    var body: some Widget {
+        HabitWidget()
+        FirstHabitWidget()
+    }
 }

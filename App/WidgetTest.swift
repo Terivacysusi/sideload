@@ -1,135 +1,213 @@
 import SwiftUI
 import WidgetKit
-import PhotosUI
-import ImageIO
 import UIKit
 
-@main struct WidgetTestApp: App {
-    var body: some Scene { WindowGroup { Trial() } }
+@main
+struct DayframeApp: App {
+    @StateObject private var model = DayframeModel()
+    @Environment(\.scenePhase) private var phase
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environmentObject(model)
+                .tint(.teal)
+                .onAppear { model.refresh(reload: true) }
+                .onChange(of: phase) { _, next in
+                    if next == .active { model.refresh() }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+                    model.refresh(reload: true)
+                }
+        }
+    }
 }
 
-struct Trial: View {
-    @Environment(\.scenePhase) private var phase
-    @State private var record: Record?
-    @State private var issue: String?
-    @State private var selection: PhotosPickerItem?
-    @State private var draft: Data?
-    @State private var now = Date()
-    private let store = Store()
+enum Originals {
+    static func url(_ id: UUID) throws -> URL {
+        let folder = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                                  appropriateFor: nil, create: true)
+        return folder.appendingPathComponent(id.uuidString + ".source")
+    }
+
+    static func remove(_ id: UUID) {
+        Store.removePhoto(id)
+        if let url = try? url(id) { try? FileManager.default.removeItem(at: url) }
+    }
+}
+
+@MainActor
+final class DayframeModel: ObservableObject {
+    @Published private(set) var library = Library()
+    @Published private(set) var date = Date()
+    @Published private(set) var ready = false
+    @Published var issue: String?
+    @Published var invalidation = UUID()
+
+    func refresh(reload: Bool = false) {
+        do {
+            let value = try Store.read()
+            library = value.revision == 0 ? try Store.update { _ in } : value
+            date = Date()
+            ready = true
+            if reload {
+                invalidation = UUID()
+                WidgetCenter.shared.reloadAllTimelines()
+            }
+        } catch { issue = error.localizedDescription }
+    }
+
+    func commit(_ edit: (inout Library) throws -> Void) throws {
+        library = try Store.update(edit)
+        date = Date()
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    func change(_ edit: (inout Library) throws -> Void) {
+        do { try commit(edit) }
+        catch { issue = error.localizedDescription }
+    }
+
+    func toggle(_ habit: Habit, done: Bool) {
+        let day = History.key(date)
+        change { try $0.mark(id: habit.id, done: !done, day: day, today: History.key(.now)) }
+    }
+
+    func save(_ preset: Preset, jpeg: Data?, original: Data?) async throws {
+        let prior = library.presets.first { $0.id == preset.id }?.photoID
+        try await Task.detached(priority: .userInitiated) {
+            var staged: UUID?
+            do {
+                if let jpeg, let id = preset.photoID {
+                    guard id != prior else { throw StorageError("Pick that photo again.") }
+                    try Store.savePhoto(jpeg, id: id)
+                    staged = id
+                    if let original { try original.write(to: Originals.url(id), options: [.atomic, .completeFileProtection]) }
+                }
+                let saved = try Store.update { value in
+                    guard !preset.selected(value.habits).isEmpty else { throw StorageError("Select an active habit.") }
+                    if value.presets.contains(where: { $0.id != preset.id && $0.name.caseInsensitiveCompare(preset.name) == .orderedSame }) {
+                        throw StorageError("Choose a different preset name so you can find it in Edit Widget.")
+                    }
+                    if let index = value.presets.firstIndex(where: { $0.id == preset.id }) {
+                        value.presets[index] = preset
+                    } else { value.presets.append(preset) }
+                }
+                if let prior, !saved.presets.contains(where: { $0.photoID == prior }) { Originals.remove(prior) }
+            } catch {
+                if let staged { Originals.remove(staged) }
+                throw error
+            }
+        }.value
+        refresh(reload: true)
+    }
+
+    func delete(_ preset: Preset) {
+        do {
+            try commit { lib in lib.presets.removeAll { $0.id == preset.id } }
+            if let photo = preset.photoID, !library.presets.contains(where: { $0.photoID == photo }) {
+                Task.detached { Originals.remove(photo) }
+            }
+        } catch { issue = error.localizedDescription }
+    }
+}
+
+private struct RootView: View {
+    @EnvironmentObject private var model: DayframeModel
+    @State private var tab = 0
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section("Build 4 - Storage") {
-                    Text(store.scope).bold()
-                    if store.scope == "Keychain test" {
-                        Text("New test history. Tap Send test, then complete the habit on the widget. Check for Widget and the same revision here.")
-                        Button("Send test") { update { try store.transaction("App") { _ in } } }
-                        Text("Use a nonprivate test image. The thumbnail is stored in a shared Keychain group on this device until cleared.")
-                    } else {
-                        Text(Signing.summary).font(.footnote)
-                    }
-                    if store.scope != "Keychain test" {
-                        Text(store.scope == "Group" ? "Compare last writer and revision on both screens." :
-                         "App Group unavailable. The widget has separate data and cannot see this photo.")
-                    }
-                    if let issue { Text(issue).foregroundStyle(.red) }
-                    Button("Read again and request widget refresh") {
-                        read()
-                        WidgetCenter.shared.reloadTimelines(ofKind: Store.kind)
-                    }
+        Group {
+            if model.ready {
+                TabView(selection: $tab) {
+                    NavigationStack { PresetsPage(tab: $tab) }
+                        .tabItem { Label("Widgets", systemImage: "rectangle.stack") }.tag(0)
+                    NavigationStack { HabitsPage() }
+                        .tabItem { Label("Habits", systemImage: "checkmark.circle") }.tag(1)
+                    NavigationStack { SettingsPage() }
+                        .tabItem { Label("Settings", systemImage: "gearshape") }.tag(2)
                 }
-                if let r = record {
-                    let day = History.key(now)
-                    let done = r.history.days.contains(day)
-                    Section("Daily habit") {
-                        Text(now, style: .date)
-                        Text("\(r.history.streak(now)) day streak · \(r.writer) \(r.revision)")
-                        Button(done ? "Undo today" : "Complete today") {
-                            update { try store.complete(!done, day: day, writer: "App") }
-                        }
-                    }
-                    Section("Background") {
-                        if let data = draft ?? r.photo, let photo = UIImage(data: data) {
-                            Color.clear.aspectRatio(2, contentMode: .fit)
-                                .background(Image(uiImage: photo).resizable().scaledToFill())
-                                .clipped()
-                                .overlay(Text("Daily habit").bold().foregroundStyle(r.white ? Color.white : Color.black))
-                                .clipShape(RoundedRectangle(cornerRadius: 20))
-                        }
-                        PhotosPicker("Choose photo", selection: $selection, matching: .images)
-                        if let draft {
-                            Button("Apply photo") {
-                                update { try store.transaction("App") { $0.photo = draft } }
-                                if issue == nil { self.draft = nil }
-                            }
-                            Button("Discard preview") { self.draft = nil }
-                        }
-                        if r.photo != nil {
-                            Button("Clear test photo") {
-                                update { try store.transaction("App") { $0.photo = nil } }
-                            }
-                        }
-                        Button(r.white ? "Use black text" : "Use white text") {
-                            update { try store.transaction("App") { $0.white.toggle() } }
-                        }
-                    }
+            } else {
+                ContentUnavailableView {
+                    Label("Open shared library", systemImage: "lock")
+                } description: {
+                    Text("Unlock this phone and use the same signing account for Dayframe and its widget.")
+                } actions: {
+                    Button("Try again") { model.refresh(reload: true) }.buttonStyle(.borderedProminent)
                 }
-            }.navigationTitle("WidgetTest V2")
-            .navigationBarTitleDisplayMode(.inline)
-        }
-        .onAppear {
-            read()
-            WidgetCenter.shared.reloadAllTimelines()
-        }
-        .onChange(of: phase) { _, value in if value == .active { read() } }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
-            read()
-            WidgetCenter.shared.reloadTimelines(ofKind: Store.kind)
-        }
-        .task(id: selection) {
-            guard let item = selection else { return }
-            draft = nil
-            do {
-                guard let bytes = try await item.loadTransferable(type: Data.self),
-                      let image = await Self.thumbnail(bytes) else { throw CocoaError(.fileReadCorruptFile) }
-                try Task.checkCancellation()
-                draft = image
-                issue = nil
-            } catch {
-                if !Task.isCancelled { issue = error.localizedDescription }
             }
-            if !Task.isCancelled { selection = nil }
         }
+        .alert("Dayframe", isPresented: Binding(get: { model.issue != nil }, set: { if !$0 { model.issue = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(model.issue ?? "") }
     }
+}
 
-    nonisolated static func thumbnail(_ bytes: Data) async -> Data? {
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: 640
-        ]
-        guard let source = CGImageSourceCreateWithData(bytes as CFData, nil),
-              let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-        let image = UIImage(cgImage: cg)
-        for quality in [CGFloat(0.88), 0.72, 0.52, 0.35, 0.2, 0.1] {
-            if let jpeg = image.jpegData(compressionQuality: quality), jpeg.count <= 48000 { return jpeg }
+struct SetupGuide: View {
+    var body: some View {
+        List {
+            Section("On the Home Screen") {
+                Label("Create daily habits in Habits.", systemImage: "1.circle")
+                Label("Edit a preset in Widgets. Choose the habits, a photo and the layout, then save.", systemImage: "2.circle")
+                Label("Touch and hold the Home Screen, choose Edit, then Add Widget. Search for Dayframe and add Habit photo.", systemImage: "3.circle")
+                Label("Touch and hold the widget, choose Edit Widget, then pick a preset. Automatic follows your first preset.", systemImage: "4.circle")
+            }
+            Section("Using Dayframe") {
+                Text("Add another copy to use a different photo or group of habits. Tap any checkmark to undo today's completion.")
+                Text("Your streak stays active today if you completed yesterday. It resets after a missed day. Each heatmap column covers seven days, with today at the bottom right.")
+                Text("If the old test widget stays visible after updating, remove just that widget and add Habit photo again.")
+                Text("Choose the standard full-color Home Screen appearance to see photos in their original colors. The system controls widget refresh timing.")
+            }
         }
-        return nil
+        .navigationTitle("Add a widget").navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct SettingsPage: View {
+    @EnvironmentObject private var model: DayframeModel
+    @State private var notice: String?
+    @State private var checking = false
+
+    var body: some View {
+        List {
+            Section {
+                NavigationLink { SetupGuide() } label: { Label("Add a widget", systemImage: "rectangle.stack.badge.plus") }
+                Button {
+                    model.refresh(reload: true)
+                } label: { Label("Refresh all widgets", systemImage: "arrow.clockwise") }
+                Button {
+                    checkPhotos()
+                } label: { Label(checking ? "Checking photos…" : "Check shared photos", systemImage: "photo.stack") }
+                .disabled(checking)
+                if let notice { Text(notice).font(.footnote).foregroundStyle(.secondary) }
+            }
+            BackupSection { model.refresh(reload: true) }
+            Section("Storage") {
+                LabeledContent("Library revision", value: String(model.library.revision))
+                Text("Habit data and resized photos live in a device-only Keychain group. Other apps signed for the same access group may read them. Original photos selected here stay in the app. No Dayframe server is used.")
+                Text("Export a backup before deleting the app or changing your signing account. Keep the extension enabled when you re-sign.")
+                LabeledContent("Dayframe", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "")
+            }.font(.footnote)
+        }.navigationTitle("Settings")
     }
 
-    func read() {
-        now = Date()
-        do { record = try store.read(); issue = nil }
-        catch { record = nil; issue = error.localizedDescription }
-    }
-
-    func update(_ write: () throws -> Record) {
-        do {
-            record = try write()
-            now = Date()
-            issue = nil
-            WidgetCenter.shared.reloadTimelines(ofKind: Store.kind)
-        } catch { issue = error.localizedDescription }
+    func checkPhotos() {
+        checking = true
+        let presets = model.library.presets.filter { $0.photoID != nil }
+        Task {
+            notice = await Task.detached {
+                var notes: [String] = []
+                for p in presets {
+                    guard let id = p.photoID else { continue }
+                    do {
+                        let bytes = try Store.photo(id)
+                        guard UIImage(data: bytes) != nil else { throw StorageError("Image could not be decoded.") }
+                        notes.append("\(p.name) · \(bytes.count / 1000) KB readable")
+                    } catch { notes.append("\(p.name) · \(error.localizedDescription)") }
+                }
+                return notes.isEmpty ? "No photos assigned." : notes.joined(separator: "\n")
+            }.value
+            checking = false
+        }
     }
 }

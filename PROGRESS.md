@@ -1,4 +1,16 @@
-# Device validation log
+## Dayframe build 5
+
+Physical verification pending. The build 4 app and widget matched after a widget write. The photo did not appear. Build 5 replaces the transfer and rendering paths. Use a nonprivate test photo.
+
+1. Update in place. Check that Dayframe opens, that the build 4 habit history is present, and that no storage errors appear.
+2. Rename the habit, add three more and configure two presets with different photos. Check each crop and all three preview sizes. Use Settings to check shared photos.
+3. Add Habit photo twice. Use Edit Widget to pin Classic and Quad separately. Verify images, controls and cell chronology. Change a background and confirm that only its preset updates.
+4. With networking off, complete and undo from both widgets and the app. Verify other copies, including on relaunch and after reboot and first unlock. Try rapid taps, midnight, a missed day and a time zone change.
+5. Export a private JSON backup and test importing as copies. Test re-signing with the same account. Confirm retained history and widget images. Record failures separately from CI outcomes.
+
+
+## Previous validation
+
 
 Build 3 reported zero signed groups on both sides and a matching Keychain candidate. Build 4 tests actual access. Previous file stores remain untouched when the candidate is used.
 

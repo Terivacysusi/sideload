@@ -1,6 +1,6 @@
 import Foundation
 
-struct History: Codable {
+struct History: Codable, Equatable {
     var days = Set<Int>()
 
     static var calendar: Calendar {
