@@ -26,3 +26,4 @@ Baseline f9ddd61 compiled and installed per the tester. Static widget visible. V
 6. Record iOS version, artifact, signing outcome, scopes, revisions and observed delays privately. App only or Widget only fails sharing even if local persistence works. Matching Group labels alone are insufficient.
 
 If a re-signed IPA is available, run python Tools/check_groups.py path-to-file.ipa locally. Compare both XML group lists with the requested group. This reads thin 64-bit binaries and does not verify signatures or provisioning. Never upload signed IPAs or profiles.
+Build 5 passed run 8 on macOS including CLI tests, iOS compilation and extension packaging. Build 6 adds simulator-only tests of real Keychain calls in the app default group and synthetic layout renders. Actual Sideloadly app-to-extension sharing and WidgetKit behavior require the phone.

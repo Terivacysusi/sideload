@@ -8,26 +8,39 @@ struct Bridge {
     var legacy: Bridge { Bridge(group: group, service: "com.widgettest.demo.v2.probe.4") }
 
     static func resolve() throws -> Bridge {
-        if let host = Signing.pair.0, let ext = Signing.pair.1,
-           let shared = host.keys.intersection(ext.keys).sorted().first {
-            return Bridge(group: shared)
+        #if targetEnvironment(simulator) && DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-DayframeSmoke") {
+            return Bridge(group: "", service: "com.widgettest.demo.simulator.smoke")
         }
-        // Some systems don't allow the extension to inspect the parent binary.
-        if Bundle.main.bundleURL.pathExtension == "appex", let ext = Signing.pair.1 {
-            for id in ext.keys.sorted() {
-                let b = Bridge(group: id)
-                if (try? b.fetch("index")) != nil || (try? b.legacy.fetch("habit")) != nil { return b }
+        #endif
+        if let ext = Signing.pair.1 {
+            // If the host is unreadable from an extension, only join an existing store.
+            let shared = Signing.pair.0.map { $0.keys.intersection(ext.keys) } ?? []
+            let existingOnly = Signing.pair.0 == nil && Bundle.main.bundleURL.pathExtension == "appex"
+            let keys = (existingOnly ? ext.keys : shared).sorted()
+            let options = keys.map { Bridge(group: $0) }
+            if !existingOnly && options.count == 1 { return options[0] }
+            for b in options {
+                if try b.fetch("index") != nil { return b }
             }
+            for b in options {
+                if try b.legacy.fetch("habit") != nil { return b }
+            }
+            if !existingOnly, let first = options.first { return first }
         }
         throw StorageError("Shared storage unavailable. Open Dayframe after unlocking. Check that both targets are signed with the same account and extensions are enabled.")
     }
 
     func query(_ account: String) -> [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword,
+        var attributes: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
          kSecAttrService as String: service,
          kSecAttrAccount as String: account,
          kSecAttrAccessGroup as String: group,
          kSecAttrSynchronizable as String: false]
+        #if targetEnvironment(simulator) && DEBUG
+        if group.isEmpty { attributes.removeValue(forKey: kSecAttrAccessGroup as String) }
+        #endif
+        return attributes
     }
 
     func check(_ status: OSStatus) throws {

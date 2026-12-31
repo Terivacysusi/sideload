@@ -51,6 +51,7 @@ struct PresetsPage: View {
                 Text("Automatic widgets follow the first preset. Choose a saved preset in Edit Widget to pin a different one.")
             }
         }
+        .disabled(loading != nil)
         .navigationTitle("Widgets")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

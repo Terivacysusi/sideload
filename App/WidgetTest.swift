@@ -13,6 +13,13 @@ struct DayframeApp: App {
                 .environmentObject(model)
                 .tint(.teal)
                 .onAppear { model.refresh(reload: true) }
+                #if targetEnvironment(simulator) && DEBUG
+                .task {
+                    if ProcessInfo.processInfo.arguments.contains("-DayframeSmoke") {
+                        await SimulatorSmoke.run()
+                    }
+                }
+                #endif
                 .onChange(of: phase) { _, next in
                     if next == .active { model.refresh() }
                 }
@@ -33,6 +40,33 @@ enum Originals {
     static func remove(_ id: UUID) {
         Store.removePhoto(id)
         if let url = try? url(id) { try? FileManager.default.removeItem(at: url) }
+    }
+
+    // Create a fresh copy before switching any references, including duplicate presets.
+    static func repair(_ id: UUID) async throws {
+        let source = try url(id)
+        guard FileManager.default.fileExists(atPath: source.path) else {
+            throw StorageError("No original is available. Replace this photo in the editor.")
+        }
+        let bytes = try Data(contentsOf: source, options: .mappedIfSafe)
+        let jpeg = try await ImageTools.widgetJPEG(from: bytes)
+        let fresh = UUID()
+        try Store.savePhoto(jpeg, id: fresh)
+        do {
+            try bytes.write(to: url(fresh), options: [.atomic, .completeFileProtection])
+            try Store.update { library in
+                guard library.presets.contains(where: { $0.photoID == id }) else {
+                    throw StorageError("Preset changed during repair. Try again.")
+                }
+                for index in library.presets.indices where library.presets[index].photoID == id {
+                    library.presets[index].photoID = fresh
+                }
+            }
+        } catch {
+            remove(fresh)
+            throw error
+        }
+        remove(id)
     }
 }
 
@@ -177,7 +211,7 @@ private struct SettingsPage: View {
                 } label: { Label("Refresh all widgets", systemImage: "arrow.clockwise") }
                 Button {
                     checkPhotos()
-                } label: { Label(checking ? "Checking photos…" : "Check shared photos", systemImage: "photo.stack") }
+                } label: { Label(checking ? "Checking photos…" : "Check and repair photos", systemImage: "photo.stack") }
                 .disabled(checking)
                 if let notice { Text(notice).font(.footnote).foregroundStyle(.secondary) }
             }
@@ -197,16 +231,26 @@ private struct SettingsPage: View {
         Task {
             notice = await Task.detached {
                 var notes: [String] = []
+                var checked = Set<UUID>()
                 for p in presets {
-                    guard let id = p.photoID else { continue }
+                    guard let id = p.photoID, checked.insert(id).inserted else { continue }
                     do {
                         let bytes = try Store.photo(id)
                         guard UIImage(data: bytes) != nil else { throw StorageError("Image could not be decoded.") }
                         notes.append("\(p.name) · \(bytes.count / 1000) KB readable")
-                    } catch { notes.append("\(p.name) · \(error.localizedDescription)") }
+                    } catch {
+                        let failure = error.localizedDescription
+                        do {
+                            try await Originals.repair(id)
+                            notes.append("\(p.name) · Rebuilt from the original")
+                        } catch {
+                            notes.append("\(p.name) · \(failure) \(error.localizedDescription)")
+                        }
+                    }
                 }
                 return notes.isEmpty ? "No photos assigned." : notes.joined(separator: "\n")
             }.value
+            model.refresh(reload: true)
             checking = false
         }
     }
