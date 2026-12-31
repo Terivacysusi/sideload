@@ -36,7 +36,6 @@ struct Preset: Codable, Identifiable, Equatable {
     var bold = true
     var shadow = false
     var squareButtons = false
-    var roundCells = false
     // Preserve the original coding key so existing presets stay readable.
     var weeks = 6
     var gridRows: Int?
@@ -86,6 +85,34 @@ struct Preset: Codable, Identifiable, Equatable {
 
     func selected(_ habits: [Habit]) -> [Habit] {
         habitIDs.compactMap { id in habits.first { $0.id == id && !$0.archived } }
+    }
+}
+
+// Fit the longest row and all rows with one side length. Extra room goes into
+// the intervals between indicators, never into the aspect ratio of a day.
+struct SquareGrid {
+    let size: CGSize
+    let lengths: [Int]
+    let spacing: Double
+
+    var rects: [CGRect] {
+        guard let widest = lengths.max(), widest > 0, lengths.allSatisfy({ $0 > 0 }) else { return [] }
+        let width = max(0, size.width)
+        let height = max(0, size.height)
+        let rows = CGFloat(lengths.count)
+        let columns = CGFloat(widest)
+        let gap = min(CGFloat(max(0, spacing)), 0.42 * min(width / columns, height / rows))
+        let side = min((width - (columns - 1) * gap) / columns, (height - (rows - 1) * gap) / rows)
+        var frames = [CGRect]()
+        frames.reserveCapacity(lengths.reduce(0, +))
+        for (row, count) in lengths.enumerated() {
+            let y = rows == 1 ? (height - side) / 2 : (height - side) * CGFloat(row) / (rows - 1)
+            for column in 0..<count {
+                let x = count == 1 ? (width - side) / 2 : (width - side) * CGFloat(column) / CGFloat(count - 1)
+                frames.append(CGRect(x: x, y: y, width: side, height: side))
+            }
+        }
+        return frames
     }
 }
 

@@ -203,3 +203,57 @@ func checkHeatmapDays() throws {
     print("Heatmap count, order, rollover and undo checks passed")
 }
 try checkHeatmapDays()
+
+func checkSquares(_ size: CGSize, _ lengths: [Int], _ spacing: Double) {
+    let rects = SquareGrid(size: size, lengths: lengths, spacing: spacing).rects
+    precondition(rects.count == lengths.reduce(0, +))
+    let epsilon: CGFloat = 0.00001
+    let side = rects[0].width
+    precondition(side > 0)
+    var offset = 0
+    var lastBottom: CGFloat = 0
+    for length in lengths {
+        let start = rects[offset]
+        precondition(start.minY >= lastBottom - epsilon)
+        var firstGap: CGFloat?
+        for column in 0..<length {
+            let cell = rects[offset + column]
+            precondition(abs(cell.width - side) < epsilon && abs(cell.height - side) < epsilon)
+            precondition(cell.minX >= -epsilon && cell.maxX <= size.width + epsilon)
+            precondition(cell.minY >= -epsilon && cell.maxY <= size.height + epsilon)
+            precondition(abs(cell.minY - start.minY) < epsilon)
+            if column > 0 {
+                let gap = cell.minX - rects[offset + column - 1].maxX
+                precondition(gap >= -epsilon)
+                if let firstGap { precondition(abs(gap - firstGap) < epsilon) }
+                else { firstGap = gap }
+            }
+        }
+        offset += length
+        lastBottom = start.maxY
+    }
+}
+
+func checkAllSquareGrids() {
+    // Actual cell areas after the shared renderer reserves headers and padding.
+    let small = CGSize(width: 64, height: 37.12)
+    let medium = CGSize(width: 145, height: 27.775)
+    let large = CGSize(width: 140, height: 110)
+    for size in [small, medium, large] {
+        let isMedium = size == medium
+        var preset = Preset(name: "Tiles", style: .quad)
+        for gap in [0.0, 0.1, 1.4, 2.5, 4.0] {
+            checkSquares(size, [7, 7, 7, 7], gap)
+            checkSquares(size, [6, 6, 5], gap)
+            for count in 1...(isMedium ? 28 : 112) {
+                preset.displayDays = count
+                preset.mediumDays = count
+                let lengths = preset.grid(medium: isMedium).rowLengths
+                precondition(lengths.reduce(0, +) == count)
+                checkSquares(size, lengths, gap)
+            }
+        }
+    }
+    print("Square day cell sizes, spacing and bounds checks passed")
+}
+checkAllSquareGrids()

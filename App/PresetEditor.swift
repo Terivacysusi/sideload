@@ -429,9 +429,8 @@ struct PresetEditor: View {
                 Text("Changing rows or columns sets the day count to fit that grid.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
-            slider("Spacing", Binding(get: { draft.cellGap }, set: { draft.gridGap = $0 }),
+            slider("Minimum gap", Binding(get: { draft.cellGap }, set: { draft.gridGap = $0 }),
                    0...4, 0.1, String(format: "%.1f pt", draft.cellGap))
-            Toggle("Pill-shaped cells", isOn: $draft.roundCells)
             colorRow("Empty cells", $draft.empty)
             slider("Empty cell opacity", $draft.emptyOpacity, 0...1, 0.01, percent(draft.emptyOpacity))
         } header: {

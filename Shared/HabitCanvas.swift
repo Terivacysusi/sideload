@@ -222,7 +222,6 @@ private struct HeatCells: View {
         var blank = Path()
         var done = Path()
         var today = CGRect.zero
-        var radius: CGFloat = 0
     }
 
     var body: some View {
@@ -235,7 +234,7 @@ private struct HeatCells: View {
             ZStack(alignment: .topLeading) {
                 grid.blank.fill(resting)
                 grid.done.fill(accent)
-                todayCell(grid: grid, marked: marked, resting: resting, accent: accent)
+                todayCell(marked: marked, resting: resting, accent: accent)
                     .frame(width: grid.today.width, height: grid.today.height)
                     .offset(x: grid.today.minX, y: grid.today.minY)
             }
@@ -244,8 +243,8 @@ private struct HeatCells: View {
         .accessibilityHidden(true)
     }
 
-    private func todayCell(grid: Grid, marked: Bool, resting: Color, accent: Color) -> some View {
-        let shape = RoundedRectangle(cornerRadius: grid.radius)
+    private func todayCell(marked: Bool, resting: Color, accent: Color) -> some View {
+        let shape = Rectangle()
         let animate = preset.animationsOn && !reduced
         let reveal = AnyTransition.scale(scale: 0.62).combined(with: .opacity)
         return ZStack {
@@ -260,28 +259,16 @@ private struct HeatCells: View {
 
     private func cells(in size: CGSize) -> Grid {
         let lengths = preset.grid(medium: medium).rowLengths
-        let gutter = min(CGFloat(preset.cellGap), size.width / CGFloat(lengths.max() ?? 1) * 0.42,
-                         size.height / CGFloat(lengths.count) * 0.42)
-        let h = max(0, (size.height - gutter * CGFloat(lengths.count - 1)) / CGFloat(lengths.count))
+        let rects = SquareGrid(size: size, lengths: lengths, spacing: preset.cellGap).rects
         let current = medium ? 0 : keys.count - 1
         var grid = Grid()
-        var index = 0
-        for (row, columns) in lengths.enumerated() {
-            let w = max(0, (size.width - gutter * CGFloat(columns - 1)) / CGFloat(columns))
-            let radius = min(w, h) * (preset.roundCells ? 0.5 : 0.14)
-            let corners = CGSize(width: radius, height: radius)
-            for column in 0..<columns {
-                let rect = CGRect(x: CGFloat(column) * (w + gutter), y: CGFloat(row) * (h + gutter),
-                                  width: w, height: h)
-                if index == current {
-                    grid.today = rect
-                    grid.radius = radius
-                } else if habit.history.days.contains(keys[index]) {
-                    grid.done.addRoundedRect(in: rect, cornerSize: corners)
-                } else {
-                    grid.blank.addRoundedRect(in: rect, cornerSize: corners)
-                }
-                index += 1
+        for (index, rect) in rects.enumerated() {
+            if index == current {
+                grid.today = rect
+            } else if habit.history.days.contains(keys[index]) {
+                grid.done.addRect(rect)
+            } else {
+                grid.blank.addRect(rect)
             }
         }
         return grid
